@@ -3,7 +3,8 @@
 // para o site e o app dizerem sempre a mesma coisa.
 // Uso: node build.mjs
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { buildCalorias } from './calorias.mjs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const legal = JSON.parse(readFileSync(new URL('../unihealth/src/data/legal.json', import.meta.url), 'utf8'));
 const EMAIL = legal.email;
@@ -16,7 +17,13 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 const fill = (s) => esc(s.replaceAll('{{controller}}', legal.controller).replaceAll('{{email}}', legal.email));
 
 
-function page({ file, title, description, body, current, script = '', image = 'icon.png' }) {
+// Páginas que entram no sitemap.xml (gerado no fim).
+const SITEMAP = [];
+// Endereço público da página: "calorias/ovo/index.html" vira "/calorias/ovo/".
+const urlOf = (file) => `${SITE}/${file.replace(/(^|\/)index\.html$/, '$1')}`;
+
+function page({ file, title, description, body, current, script = '', image = 'icon.png', head = '', noindex = false, sitemap = true }) {
+  if (sitemap) SITEMAP.push(urlOf(file));
   const link = (href, label, cls = '') =>
     `<a href="${href}"${cls ? ` class="${cls}"` : ''}${current === href ? ' aria-current="page"' : ''}>${label}</a>`;
   const html = `<!doctype html>
@@ -33,7 +40,7 @@ function page({ file, title, description, body, current, script = '', image = 'i
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${SITE}/assets/${image}">${image === 'icon.png' ? '' : '\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">'}
-<meta property="og:url" content="${SITE}/${file === 'index.html' ? '' : file}">
+<meta property="og:url" content="${urlOf(file)}">${noindex ? '\n<meta name="robots" content="noindex, nofollow">' : ''}${head ? `\n${head}` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=JetBrains+Mono:wght@500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
@@ -69,7 +76,9 @@ ${body}
 ${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
 `;
-  writeFileSync(new URL(`./${file}`, import.meta.url), html);
+  const out = new URL(`./${file}`, import.meta.url);
+  mkdirSync(new URL('./', out), { recursive: true });
+  writeFileSync(out, html);
   console.log(file);
 }
 
@@ -355,6 +364,7 @@ for (const [id, doc] of Object.entries(legal.docs)) {
 // e a página abre o app (ou mostra o código e como conseguir o app).
 page({
   file: 'convite.html',
+  sitemap: false,
   title: 'Convite · UniHealth',
   description: 'Você recebeu um convite para treinar junto no UniHealth.',
   body: `
@@ -433,7 +443,22 @@ page({
 // 404 simples
 page({
   file: '404.html',
+  sitemap: false,
   title: 'Página não encontrada · UniHealth',
   description: 'Página não encontrada.',
   body: `<div class="doc"><div class="wrap"><h1>Página não encontrada</h1><p class="updated">O endereço pode ter mudado.</p><p><a class="btn btn-primary" href="/">Voltar ao início</a></p></div></div>`,
 });
+
+// ---------- Calorias dos alimentos (/calorias/), em calorias.mjs ----------
+await buildCalorias({ page, esc, SITE });
+
+// ---------- sitemap.xml ----------
+writeFileSync(
+  new URL('./sitemap.xml', import.meta.url),
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${SITEMAP.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}
+</urlset>
+`,
+);
+console.log('sitemap.xml');
