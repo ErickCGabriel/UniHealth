@@ -11,10 +11,11 @@ import { createRequire } from 'node:module';
 const INDEXAR = false;
 
 const APP = new URL('../unihealth/', import.meta.url);
-const APP_STORE = 'https://apps.apple.com/br/app/unihealth/id6821770645';
+// Formato de link de campanha da Apple (a App Store só lê pt e ct; o utm vai junto para o nosso controle).
+const APP_STORE = 'https://apps.apple.com/app/apple-store/id6821770645';
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth';
 // Atribuição da App Store: ct = campanha; pt = provider token da App Store Connect (o Erick passa). Vazio = não vai no link.
-const APP_STORE_PT = '';
+const APP_STORE_PT = '129599074';
 
 /** Carrega o foods.ts do app (TypeScript) transpilando na hora com o TypeScript do próprio app. */
 async function loadAppFoods() {
@@ -156,8 +157,8 @@ const FONTE =
 
 const lojas = (slug) => {
   const utm = `utm_source=site&utm_campaign=calorias-${slug}`;
-  const apple = `ct=site-calorias-${slug}${APP_STORE_PT ? `&pt=${APP_STORE_PT}` : ''}`;
-  return { ios: `${APP_STORE}?${utm}&${apple}`, android: `${PLAY_STORE}&${utm}` };
+  const apple = `${APP_STORE_PT ? `pt=${APP_STORE_PT}&` : ''}ct=site-calorias-${slug}&mt=8`;
+  return { ios: `${APP_STORE}?${apple}&${utm}`, android: `${PLAY_STORE}&${utm}` };
 };
 
 export async function buildCalorias({ page, esc, SITE }) {
