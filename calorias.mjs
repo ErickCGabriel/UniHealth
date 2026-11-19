@@ -119,9 +119,11 @@ const ALIMENTOS = [
     nome: 'frango',
     titulo: 'Frango',
     taco: ['Frango, peito, sem pele, grelhado', 'Frango, peito, sem pele, cozido'],
+    // Rótulo na página (o nome exato da TACO continua na resposta do topo).
+    rotulos: { 'Frango, peito, sem pele, grelhado': 'Frango, peito sem pele, grelhado', 'Frango, peito, sem pele, cozido': 'Frango, peito sem pele, cozido' },
     texto: [
       'O peito de frango aparece grelhado, cozido ou desfiado em refeições, saladas e recheios.',
-      'Os valores são do peito sem pele, já preparado. Com pele, a gordura e as calorias sobem. O filé médio considerado tem cerca de 100 g.',
+      'Os valores são do peito sem pele, já preparado. Com pele, a gordura e as calorias sobem. O pedaço pequeno considerado tem cerca de 60 g.',
     ],
     rel: ['arroz', 'feijao', 'batata-doce'],
   },
@@ -171,8 +173,9 @@ export async function buildCalorias({ page, esc, SITE }) {
       const f = byName.get(n);
       if (!f) throw new Error(`Não achei na TACO do app: ${n}`);
       if (f.s) throw new Error(`${n} não é da TACO`);
-      const linhas = measuresFor(f).map((m) => ({ medida: medida(m), g: m.g, ...foodTotals(f, m.g) }));
-      return { nome: f.n, linhas, comparar: (a.comparar ?? []).includes(n) };
+      // Medida caseira de 100 g repete a linha "100 g" (ex.: bife/filé médio do frango): sai da página.
+      const linhas = measuresFor(f).filter((m) => m.label === '100 g' || m.g !== 100).map((m) => ({ medida: medida(m), g: m.g, ...foodTotals(f, m.g) }));
+      return { nome: f.n, rotulo: a.rotulos?.[n] ?? f.n, linhas, comparar: (a.comparar ?? []).includes(n) };
     });
     return { ...a, itens };
   });
@@ -181,7 +184,7 @@ export async function buildCalorias({ page, esc, SITE }) {
   const tipica = (d) => ({ item: d.itens[0].nome, ...d.itens[0].linhas[0] });
 
   const tabela = (it) => `
-    ${it.comparar ? `<h3>Para comparar: ${esc(it.nome)}</h3>` : `<h2>${esc(it.nome)}</h2>`}
+    ${it.comparar ? `<h3>Para comparar: ${esc(it.rotulo)}</h3>` : `<h2>${esc(it.rotulo)}</h2>`}
     <div class="tabela-wrap">
       <table class="tabela-nutri">
         <thead><tr><th scope="col">Medida</th><th scope="col">kcal</th><th scope="col">Proteína</th><th scope="col">Carboidrato</th><th scope="col">Gordura</th></tr></thead>
