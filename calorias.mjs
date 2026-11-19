@@ -13,6 +13,8 @@ const INDEXAR = false;
 const APP = new URL('../unihealth/', import.meta.url);
 const APP_STORE = 'https://apps.apple.com/br/app/unihealth/id6821770645';
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth';
+// Atribuição da App Store: ct = campanha; pt = provider token da App Store Connect (o Erick passa). Vazio = não vai no link.
+const APP_STORE_PT = '';
 
 /** Carrega o foods.ts do app (TypeScript) transpilando na hora com o TypeScript do próprio app. */
 async function loadAppFoods() {
@@ -104,9 +106,11 @@ const ALIMENTOS = [
     nome: 'batata-doce',
     titulo: 'Batata-doce',
     taco: ['Batata, doce, cozida', 'Batata, doce, crua'],
+    // A crua entra só para comparar (100 g); o destaque é a cozida, que é como se come.
+    comparar: ['Batata, doce, crua'],
     texto: [
       'A batata-doce costuma ser comida cozida ou assada, como acompanhamento do almoço ou do jantar.',
-      'Cozida, ela ganha água e fica com menos calorias por grama do que crua. A unidade média considerada, já cozida, tem cerca de 130 g.',
+      'Cozida, ela ganha água e fica com menos calorias por grama do que crua. A unidade média considerada, já cozida, tem cerca de 130 g. A crua aparece no fim da página só em 100 g, para comparar.',
     ],
     rel: ['frango', 'arroz', 'feijao'],
   },
@@ -150,7 +154,8 @@ const FONTE =
 
 const lojas = (slug) => {
   const utm = `utm_source=site&utm_campaign=calorias-${slug}`;
-  return { ios: `${APP_STORE}?${utm}`, android: `${PLAY_STORE}&${utm}` };
+  const apple = `ct=site-calorias-${slug}${APP_STORE_PT ? `&pt=${APP_STORE_PT}` : ''}`;
+  return { ios: `${APP_STORE}?${utm}&${apple}`, android: `${PLAY_STORE}&${utm}` };
 };
 
 export async function buildCalorias({ page, esc, SITE }) {
@@ -167,7 +172,7 @@ export async function buildCalorias({ page, esc, SITE }) {
       if (!f) throw new Error(`Não achei na TACO do app: ${n}`);
       if (f.s) throw new Error(`${n} não é da TACO`);
       const linhas = measuresFor(f).map((m) => ({ medida: medida(m), g: m.g, ...foodTotals(f, m.g) }));
-      return { nome: f.n, linhas };
+      return { nome: f.n, linhas, comparar: (a.comparar ?? []).includes(n) };
     });
     return { ...a, itens };
   });
@@ -176,7 +181,7 @@ export async function buildCalorias({ page, esc, SITE }) {
   const tipica = (d) => ({ item: d.itens[0].nome, ...d.itens[0].linhas[0] });
 
   const tabela = (it) => `
-    <h2>${esc(it.nome)}</h2>
+    ${it.comparar ? `<h3>Para comparar: ${esc(it.nome)}</h3>` : `<h2>${esc(it.nome)}</h2>`}
     <div class="tabela-wrap">
       <table class="tabela-nutri">
         <thead><tr><th scope="col">Medida</th><th scope="col">kcal</th><th scope="col">Proteína</th><th scope="col">Carboidrato</th><th scope="col">Gordura</th></tr></thead>
