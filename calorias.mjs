@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const INDEXAR = false;
+const INDEXAR = true;
 
 const APP = new URL('../unihealth/', import.meta.url);
 // Formato de link de campanha da Apple (a App Store só lê pt e ct; o utm vai junto para o nosso controle).
