@@ -91,6 +91,7 @@ const logoMark = (size = 30) =>
 
 const nf = new Intl.NumberFormat('pt-BR');
 const num = (n) => nf.format(Number(n ?? 0));
+const brl = (n) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(n ?? 0));
 const usd = (n) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: Number(n) < 1 ? 4 : 2 }).format(Number(n ?? 0));
 const when = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 const dayLabel = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
@@ -640,7 +641,7 @@ async function viewOverview(body, o) {
   rpc('admin_partners')
     .then((list) => {
       const top = [...list].filter((p) => p.active).sort((a, b) => b.signups - a.signups || b.visits_30d - a.visits_30d).slice(0, 3);
-      partnersNote.textContent = list.length ? `${num(list.reduce((a, p) => a + p.signups, 0))} conta(s) e ${num(list.reduce((a, p) => a + (p.ever_paid ?? 0), 0))} assinante(s) vieram por parceiros` : 'Crie códigos para nutricionistas, personais e academias';
+      partnersNote.textContent = list.length ? `${num(list.reduce((a, p) => a + p.signups, 0))} conta(s) e ${num(list.reduce((a, p) => a + (p.ever_paid ?? 0), 0))} assinante(s) vieram por parceiros${list.some((p) => Number(p.balance) > 0) ? ` · ${brl(list.reduce((a, p) => a + Number(p.balance || 0), 0))} de comissão a pagar` : ''}` : 'Crie códigos para nutricionistas, personais e academias';
       partnersRow.replaceChildren(...top.map(partnerCard), h('button', { class: 'add-tile', onclick: () => { partnerOpen = 'novo'; location.hash = '/parceiros'; } }, icon('plus'), 'Novo parceiro'));
     })
     .catch(() => partnersRow.replaceChildren(h('p', { class: 'muted small' }, 'Não deu para carregar os parceiros.')));
@@ -1075,6 +1076,11 @@ function downloadQr(text, file) {
   }, 'image/png');
 }
 
+const commissionTerms = (p) =>
+  Number(p.commission_pct) > 0
+    ? `${String(Number(p.commission_pct)).replace('.', ',')}% ${p.commission_months ? `por ${p.commission_months} ${p.commission_months === 1 ? 'mês' : 'meses'} de cada pessoa` : 'enquanto a pessoa assinar'}`
+    : 'Sem comissão';
+
 let partnerOpen = null; // null = lista; 'novo' = formulário; número = detalhe
 
 function partnerCard(p) {
@@ -1083,6 +1089,7 @@ function partnerCard(p) {
     { class: `shortcut${p.active ? '' : ' off'}`, onclick: () => { partnerOpen = p.id; if (currentView() === 'parceiros') renderShell(); else location.hash = '/parceiros'; } },
     h('div', { class: 'row1' }, h('h2', {}, p.name), p.active ? null : h('span', { class: 'tag grey' }, 'pausado')),
     h('span', { class: 'dot' }, `${num(p.signups)} conta(s) · ${num(p.active_7d)} ativa(s) na semana`),
+    Number(p.balance) > 0 ? h('span', { class: 'dot' }, `${brl(p.balance)} de comissão a pagar`) : null,
     h('span', { class: 'desc' }, `${PARTNER_KINDS[p.kind] ?? p.kind} · código ${p.code} · ${num(p.ever_paid ?? 0)} assinante(s) · ${num(p.visits_30d)} visitas em 30 dias`),
   );
 }
@@ -1100,7 +1107,7 @@ async function viewPartners(body) {
       h('section', { class: 'card dark-card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(list.filter((p) => p.active).length)), h('span', { class: 'l', style: 'color:#b5b5b3' }, 'parceiros ativos'))),
       h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('signups'))), h('span', { class: 'l' }, 'contas criadas com código'))),
       h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('ever_paid'))), h('span', { class: 'l' }, `assinaram (Plus ${num(sum('ever_plus'))} · Pro ${num(sum('ever_pro'))})`))),
-      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('visits_30d'))), h('span', { class: 'l' }, 'visitas no link (30 dias)'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, brl(sum('balance'))), h('span', { class: 'l' }, `comissão a pagar · ${num(sum('visits_30d'))} visitas em 30 dias`))),
     ),
     h('div', { class: 'top', style: 'padding:0' }, h('h2', { style: 'margin-right:auto' }, list.length ? 'Quem traz mais gente' : 'Nenhum parceiro ainda'), h('span', { class: 'muted small' }, 'Ordem: contas criadas com o código')),
     h('div', { class: 'grid g4' }, ranked.map(partnerCard), h('button', { class: 'add-tile', onclick: () => { partnerOpen = 'novo'; renderShell(); } }, icon('plus'), 'Novo parceiro')),
@@ -1218,6 +1225,7 @@ async function viewPartner(body, id) {
         p.notes ? [h('h3', {}, 'Anotações'), h('p', { class: 'small', style: 'white-space:pre-wrap' }, p.notes)] : null,
       ),
     ),
+    commissionBlock(p),
     h(
       'section',
       { class: 'card' },
@@ -1229,7 +1237,7 @@ async function viewPartner(body, id) {
             h(
               'table',
               {},
-              h('thead', {}, h('tr', {}, h('th', {}, 'Entrou em'), h('th', {}, 'Perfil social'), h('th', {}, 'Aparelho'), h('th', {}, 'Plano agora'), h('th', {}, 'Assinou'), h('th', { class: 'num' }, 'Dias de uso'), h('th', {}, 'Último uso'), h('th', {}, 'Ganhou o Plus?'))),
+              h('thead', {}, h('tr', {}, h('th', {}, 'Entrou em'), h('th', {}, 'Perfil social'), h('th', {}, 'Aparelho'), h('th', {}, 'Plano agora'), h('th', {}, 'Assinou'), h('th', { class: 'num' }, 'Comissão'), h('th', { class: 'num' }, 'Dias de uso'), h('th', {}, 'Último uso'), h('th', {}, 'Ganhou o Plus?'))),
               h(
                 'tbody',
                 {},
@@ -1242,6 +1250,7 @@ async function viewPartner(body, id) {
                     h('td', {}, PLATFORM_NAMES[x.platform] ?? '—'),
                     h('td', {}, PLAN_NAMES[x.plan] ?? x.plan, x.paying ? h('span', { class: 'tag' }, 'assinante') : null),
                     h('td', {}, (x.subscribed ?? []).length ? x.subscribed.map((sb2) => `${PLAN_NAMES[sb2.plan] ?? sb2.plan} em ${new Date(sb2.since).toLocaleDateString('pt-BR')}`).join(', ') : h('span', { class: 'muted' }, '—')),
+                    h('td', { class: 'num' }, Number(x.commission) ? brl(x.commission) : h('span', { class: 'muted' }, '—')),
                     h('td', { class: 'num' }, num(x.days_used)),
                     h('td', {}, x.last_day ? new Date(`${x.last_day}T12:00:00`).toLocaleDateString('pt-BR') : '—'),
                     h('td', {}, x.qualified_at ? (x.platform === 'ios' ? 'Valeu (iPhone, sem Plus)' : 'Sim') : h('span', { class: 'muted' }, 'Ainda não')),
@@ -1256,6 +1265,85 @@ async function viewPartner(body, id) {
   );
 }
 
+function commissionBlock(p) {
+  const months = p.months ?? [];
+  const payments = p.payments ?? [];
+  const payouts = p.payouts ?? [];
+  const kindName = { compra: 'Compra', renovacao: 'Renovação', avulsa: 'Compra avulsa', reembolso: 'Reembolso' };
+  const box = msgBox();
+  const amount = h('input', { type: 'number', min: 0.01, step: '0.01', inputmode: 'decimal', value: Number(p.balance) > 0 ? Number(p.balance).toFixed(2) : '', required: true });
+  const day = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), required: true });
+  const note = h('input', { maxlength: 200, placeholder: 'Ex.: Pix de dezembro' });
+  const payoutForm = h(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const v = Number(amount.value);
+        if (!(v > 0)) return say(box, 'Coloque o valor que você repassou.');
+        if (!window.confirm(`Registrar repasse de ${brl(v)} para ${p.name}?`)) return;
+        try {
+          await rpc('admin_partner_payout', { p_partner: p.id, p_amount: v, p_paid_on: day.value, p_note: note.value });
+          toast('Repasse registrado');
+          renderShell();
+        } catch (err) {
+          say(box, errText(err));
+        }
+      },
+    },
+    h('div', { class: 'fgrid' }, h('label', {}, 'Valor repassado (R$)', amount), h('label', {}, 'Data', day), h('label', { class: 'wide' }, 'Anotação', note)),
+    box,
+    h('div', { class: 'actions' }, h('button', { class: 'btn dark', type: 'submit' }, 'Registrar repasse')),
+  );
+  return h(
+    'div',
+    { class: 'grid g2-1' },
+    h(
+      'section',
+      { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'Comissão'), h('span', { class: 'tag grey' }, commissionTerms(p))),
+      h(
+        'div',
+        { class: 'stats' },
+        h('div', { class: 'stat' }, h('span', { class: 'n' }, brl(p.balance)), h('span', { class: 'l' }, 'a pagar agora')),
+        h('div', { class: 'stat' }, h('span', { class: 'n' }, brl(p.commission_total)), h('span', { class: 'l' }, 'comissão total')),
+        h('div', { class: 'stat' }, h('span', { class: 'n' }, brl(p.payout_total)), h('span', { class: 'l' }, 'já repassado')),
+        h('div', { class: 'stat' }, h('span', { class: 'n' }, brl(p.revenue_net)), h('span', { class: 'l' }, `você recebeu (de ${brl(p.revenue_gross)} pagos)`)),
+      ),
+      h('h3', {}, 'Por mês'),
+      months.length
+        ? h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Mês'), h('th', { class: 'num' }, 'Pagamentos'), h('th', { class: 'num' }, 'Valor pago'), h('th', { class: 'num' }, 'Você recebeu'), h('th', { class: 'num' }, 'Comissão'))), h('tbody', {}, months.map((m) => h('tr', {}, h('td', {}, new Date(`${m.m}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })), h('td', { class: 'num' }, num(m.payments)), h('td', { class: 'num' }, brl(m.gross)), h('td', { class: 'num' }, brl(m.net)), h('td', { class: 'num' }, h('b', {}, brl(m.commission))))))))
+        : h('p', { class: 'muted small' }, 'Nenhum pagamento de quem veio por este parceiro ainda.'),
+      payments.length
+        ? h('details', {}, h('summary', {}, `Ver os ${num(payments.length)} pagamento(s)`), h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Pessoa'), h('th', {}, 'Tipo'), h('th', {}, 'Plano'), h('th', { class: 'num' }, 'Pago'), h('th', { class: 'num' }, 'Você recebeu'), h('th', { class: 'num' }, 'Comissão'))), h('tbody', {}, payments.map((x) => h('tr', {}, h('td', {}, new Date(x.paid_at).toLocaleDateString('pt-BR')), h('td', {}, x.username ? `@${x.username}` : h('span', { class: 'muted' }, '—')), h('td', {}, kindName[x.kind] ?? x.kind), h('td', {}, PLAN_NAMES[x.plan] ?? '—'), h('td', { class: 'num' }, brl(x.amount)), h('td', { class: 'num' }, brl(x.net)), h('td', { class: 'num' }, brl(x.commission))))))))
+        : null,
+      h('p', { class: 'muted small', style: 'margin-top:12px' }, 'Os valores chegam pelo RevenueCat a cada compra ou renovação. Imposto e parte da loja são a estimativa que ele informa; o valor final está no relatório de cada loja.'),
+    ),
+    h(
+      'section',
+      { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'Repasses')),
+      payoutForm,
+      payouts.length
+        ? h('div', { class: 'table-wrap', style: 'margin-top:14px' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Anotação'), h('th', { class: 'num' }, 'Valor'), h('th', {}, ''))), h('tbody', {}, payouts.map((o) => {
+            const d = new Date(`${o.paid_on}T12:00:00`).toLocaleDateString('pt-BR');
+            const del = async () => {
+              if (!window.confirm(`Apagar o repasse de ${brl(o.amount)} de ${d}?`)) return;
+              try {
+                await rpc('admin_partner_payout_delete', { p_id: o.id });
+                toast('Repasse apagado');
+                renderShell();
+              } catch (err) {
+                toast(errText(err), true);
+              }
+            };
+            return h('tr', {}, h('td', {}, d), h('td', { class: 'muted' }, o.note || '—'), h('td', { class: 'num' }, h('b', {}, brl(o.amount))), h('td', { class: 'num' }, h('button', { class: 'btn ghost small', type: 'button', onclick: del }, 'Apagar')));
+          }))))
+        : h('p', { class: 'muted small', style: 'margin-top:12px' }, 'Nenhum repasse registrado.'),
+    ),
+  );
+}
+
 function partnerForm(p, locked = false) {
   const isNew = !p;
   const el = {
@@ -1264,6 +1352,8 @@ function partnerForm(p, locked = false) {
     code: h('input', { required: true, maxlength: 10, value: p?.code ?? '', placeholder: 'NUTRIANA', autocapitalize: 'characters', spellcheck: 'false', readonly: locked, style: 'text-transform:uppercase;letter-spacing:.08em' }),
     notes: h('textarea', { rows: 3, maxlength: 500, placeholder: 'Contato, combinado, onde ele divulga… (só você vê)' }, p?.notes ?? ''),
     active: h('input', { type: 'checkbox', checked: p ? p.active : true }),
+    pct: h('input', { type: 'number', min: 0, max: 100, step: '0.5', inputmode: 'decimal', value: p ? Number(p.commission_pct) : 0 }),
+    months: h('input', { type: 'number', min: 1, max: 120, step: 1, inputmode: 'numeric', value: p?.commission_months ?? '', placeholder: 'vazio = enquanto assinar' }),
   };
   let codeTouched = !isNew;
   el.code.addEventListener('input', () => { codeTouched = true; });
@@ -1277,11 +1367,16 @@ function partnerForm(p, locked = false) {
         e.preventDefault();
         const code = el.code.value.trim().toUpperCase();
         if (!/^[A-Z0-9]{6,10}$/.test(code)) return say(box, 'O código precisa ter de 6 a 10 letras ou números, sem espaço nem acento.');
+        const pct = el.pct.value.trim() === '' ? 0 : Number(el.pct.value);
+        const months = el.months.value.trim() === '' ? null : Number(el.months.value);
+        if (!(pct >= 0 && pct <= 100)) return say(box, 'A comissão precisa ficar entre 0% e 100%.');
+        if (months !== null && !(Number.isInteger(months) && months >= 1 && months <= 120)) return say(box, 'O prazo é em meses inteiros, de 1 a 120 (ou vazio).');
+        if (!isNew && (pct !== Number(p.commission_pct) || months !== (p.commission_months ?? null)) && Number(p.commission_total) && !window.confirm('Mudar o % ou o prazo recalcula toda a comissão desse parceiro, inclusive de pagamentos antigos. Continuar?')) return;
         if (!isNew && p.active && !el.active.checked && !window.confirm(`Pausar ${p.name}? O código para de funcionar para quem ainda não usou. Quem já usou continua contando.`)) return;
         save.disabled = true;
         say(box, 'Salvando…', 'ok');
         try {
-          const r = await rpc('admin_partner_save', { p_id: p?.id ?? null, p_name: el.name.value.trim(), p_kind: el.kind.value, p_code: code, p_notes: el.notes.value, p_active: el.active.checked });
+          const r = await rpc('admin_partner_save', { p_id: p?.id ?? null, p_name: el.name.value.trim(), p_kind: el.kind.value, p_code: code, p_notes: el.notes.value, p_active: el.active.checked, p_commission_pct: pct, p_commission_months: months });
           toast(isNew ? 'Parceiro criado' : 'Parceiro salvo');
           partnerOpen = r.id;
           renderShell();
@@ -1299,8 +1394,11 @@ function partnerForm(p, locked = false) {
       h('label', { class: 'wide' }, 'Nome (aparece na página do link: "Indicação de …")', el.name),
       h('label', {}, 'Tipo', el.kind),
       h('label', {}, locked ? 'Código (já usado, não muda)' : 'Código (6 a 10 letras ou números)', el.code),
+      h('label', {}, 'Comissão (%)', el.pct),
+      h('label', {}, 'Prazo da comissão (meses)', el.months),
       h('label', { class: 'wide' }, 'Anotações', el.notes),
     ),
+    h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'A comissão é sobre o que você recebe de cada pagamento (preço menos imposto e parte da Apple ou do Google). O prazo conta do primeiro pagamento de cada pessoa. Reembolsos descontam.'),
     h('label', { class: 'row', style: 'gap:8px;margin-top:12px' }, el.active, isNew ? 'Ativo' : 'Ativo (desmarque para pausar o código)'),
     box,
     h('div', { class: 'actions' }, isNew ? h('button', { class: 'btn', type: 'button', onclick: () => { partnerOpen = null; renderShell(); } }, 'Cancelar') : null, save),
@@ -1471,10 +1569,17 @@ async function viewExercises(body) {
           {},
           h(
             'button',
-            { 'aria-current': String(current === x.name), onclick: () => edit(x) },
-            h('span', { class: x.active ? '' : 'off' }, x.name),
-            x.photo_count ? null : h('span', { class: 'tag grey' }, 'sem foto'),
-            h('span', { class: 'sub' }, `${x.muscle_group} · ${UNITS[x.unit]}${x.muscles?.length ? ` · ${x.muscles.map((m) => MUSCLES.find((y) => y[0] === m)?.[1] ?? m).join(', ')}` : ''}`),
+            { class: 'ex-row', 'aria-current': String(current === x.name), onclick: () => edit(x) },
+            x.photo_count && x.photo_folder && x.photo_id
+              ? h('img', { class: 'thumb', src: photoUrl(x.photo_folder, x.photo_id, 0), alt: '', loading: 'lazy', decoding: 'async' })
+              : h('span', { class: 'thumb none', 'aria-hidden': 'true' }, icon('image', 18)),
+            h(
+              'span',
+              { class: 'txt' },
+              h('span', { class: x.active ? '' : 'off' }, x.name),
+              x.photo_count ? null : h('span', { class: 'tag grey' }, 'sem foto'),
+              h('span', { class: 'sub' }, `${x.muscle_group} · ${UNITS[x.unit]}${x.muscles?.length ? ` · ${x.muscles.map((m) => MUSCLES.find((y) => y[0] === m)?.[1] ?? m).join(', ')}` : ''}`),
+            ),
           ),
         ),
       ),

@@ -298,6 +298,10 @@ details pre { white-space: pre-wrap; word-break: break-word; background: var(--s
 .list button[aria-current='true'] .sub { color: #bdbdbb; }
 .list button[aria-current='true'] .tag { background: #fff; color: var(--ink); }
 .list .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.list button.ex-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 10px; }
+.list .thumb { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: #fff; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
+.list .thumb.none { background: var(--soft); border-style: dashed; }
+.list button[aria-current='true'] .thumb { border-color: #444; }
 .list .off { text-decoration: line-through; color: var(--muted); }
 .editor { position: sticky; top: 18px; max-height: calc(100vh - 60px); overflow: auto; }
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
