@@ -1,7 +1,7 @@
-// Painel do catálogo do UniHealth (alimentos e exercícios na nuvem, 1.5).
+// Painel do administrador do UniHealth.
 // Página estática: fala direto com o Supabase usando a chave pública (a mesma do app).
 // Quem garante a segurança é o banco: só contas em app_admins, com verificação em duas etapas
-// (aal2), conseguem gravar (função is_catalog_admin nas regras das tabelas e do Storage).
+// (aal2), leem os dados do painel (funções admin_*) e gravam no catálogo (is_catalog_admin).
 'use strict';
 
 const SUPABASE_URL = 'https://hdscvrkwrqewswkdbyjh.supabase.co';
@@ -24,8 +24,6 @@ const MUSCLES = [
 // ---------- utilidades ----------
 
 const $app = document.getElementById('app');
-const $who = document.getElementById('who');
-const $sair = document.getElementById('sair');
 
 /** Cria um elemento. Texto sempre entra como texto (nunca como HTML). */
 function h(tag, attrs = {}, ...kids) {
@@ -38,11 +36,69 @@ function h(tag, attrs = {}, ...kids) {
     else if (k === 'checked') el.checked = true;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
   return el;
 }
-const show = (...nodes) => $app.replaceChildren(...nodes);
-const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+/** Mesmo que h(), para SVG. */
+function s(tag, attrs = {}, ...kids) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v);
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+
+const ICONS = {
+  home: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
+  users: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8',
+  ai: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z',
+  message: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+  bug: 'M8 9h8v6a4 4 0 0 1-8 0zM9 9V7a3 3 0 0 1 6 0v2M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+  food: 'M12 7c-1.5-2-5-2.2-6.4.6C4 11 6.5 19 9 20c1.2.5 2-.3 3-.3s1.8.8 3 .3c2.5-1 5-9 3.4-12.4C17 4.8 13.5 5 12 7zM12 7c0-2 1-3.5 3-4',
+  dumbbell: 'M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12',
+  missing: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M9 9l4 4M13 9l-4 4',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10',
+  refresh: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4',
+  plus: 'M12 5v14M5 12h14',
+  bell: 'M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16zM10 21h4',
+  chart: 'M4 19h16M7 15l4-4 3 3 5-6',
+  pie: 'M12 3v9h9A9 9 0 1 1 12 3zM15 3.5A9 9 0 0 1 20.5 9H15z',
+  arrow: 'M9 6l6 6-6 6',
+  check: 'M5 12l4 4 10-10',
+  image: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4',
+  sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+};
+const icon = (name, size = 20) =>
+  s('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, s('path', { d: ICONS[name] }));
+
+/** Anel do dia do UniHealth, em preto. */
+const logoMark = (size = 30) =>
+  s(
+    'svg',
+    { width: size, height: size, viewBox: '0 0 40 40', 'aria-hidden': 'true' },
+    [0, 1, 2, 3].map((i) => {
+      const a0 = (i * 90 + 8 - 90) * (Math.PI / 180);
+      const a1 = (i * 90 + 82 - 90) * (Math.PI / 180);
+      const r = 15;
+      const p = (a) => `${20 + r * Math.cos(a)} ${20 + r * Math.sin(a)}`;
+      return s('path', { d: `M${p(a0)}A${r} ${r} 0 0 1 ${p(a1)}`, stroke: i === 0 ? '#151515' : i === 1 ? '#555' : i === 2 ? '#8b8b89' : '#c2c2c0', 'stroke-width': '6', fill: 'none', 'stroke-linecap': 'round' });
+    }),
+  );
+
+const nf = new Intl.NumberFormat('pt-BR');
+const num = (n) => nf.format(Number(n ?? 0));
+const usd = (n) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: Number(n) < 1 ? 4 : 2 }).format(Number(n ?? 0));
+const when = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const dayLabel = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const weekLetter = (d) => 'DSTQQSS'[new Date(`${d}T12:00:00`).getDay()];
+const norm = (x) => String(x ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const matches = (terms, ...texts) => {
+  const hay = texts.map(norm).join(' | ');
+  return terms.every((t) => hay.includes(t));
+};
 const msgBox = () => h('div', { class: 'msg', role: 'status', 'aria-live': 'polite' });
 function say(box, text, kind = 'error') {
   box.className = `msg ${kind}`;
@@ -52,8 +108,18 @@ function errText(error) {
   if (!error) return 'Algo deu errado.';
   if (error.code === '23505') return 'Já existe um item com esse nome.';
   if (error.code === '23514') return 'Algum valor está fora do permitido (confira os números e os textos).';
-  if (error.code === '42501' || /row-level security|permission/i.test(error.message ?? '')) return 'Sem permissão para gravar. Entre de novo com a verificação em duas etapas.';
+  if (error.code === '42501' || /row-level security|permission|sem acesso/i.test(error.message ?? '')) return 'Sem permissão. Entre de novo com a verificação em duas etapas.';
   return error.message || 'Algo deu errado.';
+}
+function toast(text, bad = false) {
+  const t = h('div', { class: `toast${bad ? ' bad' : ''}`, role: 'status' }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
+async function rpc(name, args) {
+  const { data, error } = await sb.rpc(name, args);
+  if (error) throw error;
+  return data;
 }
 async function loadAll(table, cols, order) {
   const out = [];
@@ -65,26 +131,179 @@ async function loadAll(table, cols, order) {
   }
   return out;
 }
-const matches = (terms, ...texts) => {
-  const hay = texts.map(norm).join(' | ');
-  return terms.every((t) => hay.includes(t));
+const searchBox = (placeholder) => {
+  const input = h('input', { type: 'search', placeholder, 'aria-label': placeholder });
+  return { input, el: h('div', { class: 'search' }, icon('search', 18), input) };
 };
+const seg = (options, current, onPick, label) =>
+  h(
+    'div',
+    { class: 'seg', role: 'group', 'aria-label': label },
+    options.map(([value, text]) => h('button', { type: 'button', 'aria-pressed': String(value === current), onclick: () => onPick(value) }, text)),
+  );
+const empty = (title, text) => h('div', { class: 'empty' }, h('strong', {}, title), text ? h('p', {}, text) : null);
+
+// ---------- gráficos ----------
+
+/** Linha suave (Catmull-Rom → Bézier), sem passar do topo nem da base. */
+function smooth(points, top, base) {
+  if (points.length < 2) return '';
+  const clamp = (y) => Math.min(base, Math.max(top, y));
+  let d = `M${points[0][0]},${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] ?? p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, clamp(p1[1] + (p2[1] - p0[1]) / 6)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, clamp(p2[1] - (p3[1] - p1[1]) / 6)];
+    d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+
+function lineChart({ days, series, label, height = 190, xLabel = weekLetter, width = 330 }) {
+  const W = width;
+  const H = height;
+  const top = 34;
+  const base = H - 34;
+  const left = 8;
+  const right = W - 8;
+  const n = days.length;
+  const max = Math.max(1, ...series.flatMap((x) => x.values));
+  const X = (i) => left + (n === 1 ? 0 : (i * (right - left)) / (n - 1));
+  const Y = (v) => top + (1 - v / max) * (base - top);
+  const svg = s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label });
+  svg.append(s('rect', { x: left - 4, y: top - 8, width: right - left + 8, height: base - top + 8, rx: 10, fill: 'none', stroke: '#ebebea' }));
+  [...series].reverse().forEach((sr) => {
+    const pts = sr.values.map((v, i) => [X(i), Y(v)]);
+    if (sr.fill) svg.append(s('path', { d: `${smooth(pts, top, base)} L${X(n - 1)},${base} L${X(0)},${base} Z`, fill: sr.fill }));
+    svg.append(s('path', { d: smooth(pts, top, base), fill: 'none', stroke: sr.color, 'stroke-width': sr.width ?? 2.4, 'stroke-linecap': 'round' }));
+  });
+  // destaque no maior valor da série principal
+  const main = series[0].values;
+  const mi = main.indexOf(Math.max(...main));
+  if (main[mi] > 0) {
+    const x = X(mi);
+    const y = Y(main[mi]);
+    const text = String(num(main[mi]));
+    const w = 16 + text.length * 7;
+    svg.append(
+      s('line', { x1: x, x2: x, y1: y, y2: base, stroke: '#151515', 'stroke-dasharray': '3 3', 'stroke-width': 1 }),
+      s('circle', { cx: x, cy: y, r: 4.5, fill: '#fff', stroke: '#151515', 'stroke-width': 2 }),
+      s('g', { class: 'tip' }, s('rect', { x: x - w / 2, y: y - 30, width: w, height: 20, rx: 6, fill: '#151515' }), s('text', { x, y: y - 16, 'text-anchor': 'middle' }, text)),
+    );
+  }
+  const step = n > 16 ? Math.ceil(n / 10) : 1;
+  days.forEach((d, i) => {
+    if (i % step && i !== n - 1) return;
+    const last = i === n - 1;
+    const g = s('g', { class: last ? 'hl' : '' });
+    if (last) {
+      const w = Math.max(22, 10 + String(xLabel(d)).length * 6.5);
+      g.append(s('rect', { x: X(i) - w / 2, y: H - 24, width: w, height: 22, rx: 11, fill: '#151515' }));
+    }
+    g.append(s('text', { x: X(i), y: H - 9, 'text-anchor': 'middle' }, xLabel(d)));
+    svg.append(g);
+  });
+  return svg;
+}
+
+function barChart({ days, stacks, label, height = 260 }) {
+  const W = 1000;
+  const H = height;
+  const top = 12;
+  const base = H - 26;
+  const n = days.length;
+  const totals = days.map((_, i) => stacks.reduce((a, st) => a + st.values[i], 0));
+  const max = Math.max(1, ...totals);
+  const slot = (W - 16) / n;
+  const bw = Math.max(4, Math.min(26, slot * 0.6));
+  const svg = s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': label });
+  for (let g = 0; g <= 2; g++) {
+    const y = top + ((base - top) * g) / 2;
+    svg.append(s('line', { x1: 8, x2: W - 8, y1: y, y2: y, stroke: '#ebebea' }));
+  }
+  days.forEach((d, i) => {
+    let y = base;
+    const x = 8 + slot * i + (slot - bw) / 2;
+    stacks.forEach((st) => {
+      const v = st.values[i];
+      if (!v) return;
+      const hgt = ((base - top) * v) / max;
+      y -= hgt;
+      svg.append(s('rect', { x, y, width: bw, height: Math.max(1, hgt - 1), rx: Math.min(4, bw / 2, hgt / 2), fill: st.color }, s('title', {}, `${dayLabel(d)} · ${st.name}: ${num(v)}`)));
+    });
+    const step = Math.ceil(n / 10);
+    if (i % step === 0 && n - 1 - i >= step / 2) svg.append(s('text', { x: x + bw / 2, y: H - 6, 'text-anchor': 'middle' }, dayLabel(d)));
+  });
+  svg.append(s('text', { x: 10, y: top + 10 }, num(max)));
+  return svg;
+}
+
+function ring(segments, center, sub, size = 150) {
+  const r = 58;
+  const c = 2 * Math.PI * r;
+  const total = segments.reduce((a, x) => a + x.value, 0);
+  const svg = s('svg', { width: size, height: size, viewBox: '0 0 150 150', role: 'img', 'aria-label': `${center} ${sub ?? ''}` });
+  svg.append(s('circle', { cx: 75, cy: 75, r: 68, fill: 'none', stroke: '#ebebea', 'stroke-width': 1 }));
+  svg.append(s('circle', { cx: 75, cy: 75, r, fill: 'none', stroke: '#f0f0ee', 'stroke-width': 10 }));
+  svg.append(s('circle', { cx: 75, cy: 75, r: 46, fill: 'none', stroke: '#ebebea', 'stroke-width': 1 }));
+  let offset = 0;
+  const gap = segments.filter((x) => x.value > 0).length > 1 ? 4 : 0;
+  for (const sg of segments) {
+    if (!sg.value || !total) continue;
+    const len = (sg.value / total) * c;
+    svg.append(
+      s('circle', {
+        cx: 75, cy: 75, r, fill: 'none', stroke: sg.color, 'stroke-width': 10, 'stroke-linecap': 'round',
+        'stroke-dasharray': `${Math.max(0.1, len - gap)} ${c}`, 'stroke-dashoffset': -offset, transform: 'rotate(-90 75 75)',
+      }),
+    );
+    offset += len;
+  }
+  svg.append(s('text', { x: 75, y: sub ? 76 : 82, 'text-anchor': 'middle', style: 'font:700 24px var(--display);fill:#151515' }, center));
+  if (sub) svg.append(s('text', { x: 75, y: 94, 'text-anchor': 'middle', style: 'font:600 10px var(--body);fill:#8b8b89' }, sub));
+  return svg;
+}
+
+function miniRing(frac, color = '#fff', track = '#4a4a4a') {
+  const r = 13;
+  const c = 2 * Math.PI * r;
+  return s(
+    'svg',
+    { class: 'mini-ring', viewBox: '0 0 34 34', 'aria-hidden': 'true' },
+    s('circle', { cx: 17, cy: 17, r, fill: 'none', stroke: track, 'stroke-width': 3 }),
+    s('circle', { cx: 17, cy: 17, r, fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': `${Math.max(0, Math.min(1, frac)) * c} ${c}`, transform: 'rotate(-90 17 17)' }),
+  );
+}
+
+function hbars(entries, total) {
+  const rows = entries.filter(([, v]) => v > 0);
+  if (!rows.length) return h('p', { class: 'muted small' }, 'Sem dados no período.');
+  const max = total ?? Math.max(...rows.map(([, v]) => v));
+  return h(
+    'div',
+    { class: 'hbars' },
+    rows.map(([name, v]) => h('div', { class: 'hbar' }, h('span', { class: 'name', title: name }, name), h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${(v / max) * 100}%` })), h('b', {}, num(v)))),
+  );
+}
 
 // ---------- entrada: login → duas etapas → permissão → painel ----------
 
 let routing = 0;
+const me = { email: '', name: '', avatar: '' };
+
 async function route() {
   const my = ++routing;
   const { data } = await sb.auth.getSession();
   if (my !== routing) return;
   const session = data.session;
-  if (!session) {
-    $who.textContent = '';
-    $sair.hidden = true;
-    return viewLogin();
-  }
-  $who.textContent = session.user.email ?? '';
-  $sair.hidden = false;
+  if (!session) return viewLogin();
+  const meta = session.user.user_metadata ?? {};
+  me.email = session.user.email ?? '';
+  me.name = String(meta.full_name || meta.name || me.email.split('@')[0] || '').split(' ')[0];
+  me.avatar = typeof meta.avatar_url === 'string' && meta.avatar_url.startsWith('https://') ? meta.avatar_url : '';
   const { data: aal, error: aalError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
   if (my !== routing) return;
   if (aalError) return viewError(errText(aalError));
@@ -99,20 +318,26 @@ async function route() {
   if (my !== routing) return;
   if (error) return viewError(errText(error));
   if (ok !== true) return viewDenied();
-  return viewPanel();
+  return renderShell();
 }
 
 sb.auth.onAuthStateChange((event) => {
   // Chamar o Supabase dentro deste aviso pode travar: agenda para logo depois.
   if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'MFA_CHALLENGE_VERIFIED') setTimeout(route, 0);
 });
-$sair.addEventListener('click', async () => {
+async function signOut() {
   await sb.auth.signOut();
+  Object.assign(cache, { overview: null, foods: null, exercises: null });
   route();
-});
+}
+
+const authCard = (...kids) => {
+  $app.className = '';
+  $app.replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'card' }, h('div', { class: 'logo' }, logoMark(28), 'UniHealth'), ...kids)));
+};
 
 function viewError(text) {
-  show(h('div', { class: 'card narrow stack' }, h('h1', {}, 'Não deu para abrir o painel'), h('p', { class: 'muted' }, text), h('button', { onclick: route }, 'Tentar de novo')));
+  authCard(h('h1', {}, 'Não deu para abrir o painel'), h('p', { class: 'muted' }, text), h('button', { class: 'btn dark full', onclick: route }, 'Tentar de novo'));
 }
 
 function viewLogin() {
@@ -122,7 +347,7 @@ function viewLogin() {
   const form = h(
     'form',
     {
-      class: 'stack',
+      style: 'display:grid;gap:12px',
       onsubmit: async (e) => {
         e.preventDefault();
         say(box, 'Entrando…', 'ok');
@@ -132,12 +357,12 @@ function viewLogin() {
     },
     h('label', {}, 'E-mail', email),
     h('label', {}, 'Senha', pass),
-    h('button', { class: 'primary full', type: 'submit' }, 'Entrar'),
+    h('button', { class: 'btn dark full', type: 'submit' }, 'Entrar'),
   );
   const google = h(
     'button',
     {
-      class: 'full',
+      class: 'btn full',
       type: 'button',
       onclick: async () => {
         const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/admin/` } });
@@ -146,17 +371,17 @@ function viewLogin() {
     },
     'Entrar com Google',
   );
-  show(h('div', { class: 'card narrow stack' }, h('h1', {}, 'Entrar no painel'), h('p', { class: 'muted small' }, 'Só para quem administra o catálogo do app.'), google, h('div', { class: 'or' }, 'ou'), form, box));
+  authCard(h('h1', {}, 'Entrar no painel'), h('p', { class: 'muted small' }, 'Só para quem administra o UniHealth.'), google, h('div', { class: 'or' }, 'ou'), form, box);
 }
 
 function codeForm(onCode, label = 'Confirmar') {
   const box = msgBox();
-  const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', required: true, placeholder: '000000' });
-  const btn = h('button', { class: 'primary full', type: 'submit' }, label);
+  const code = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: '6', required: true, placeholder: '000000', style: 'text-align:center;font-size:22px;letter-spacing:.3em' });
+  const btn = h('button', { class: 'btn dark full', type: 'submit' }, label);
   const form = h(
     'form',
     {
-      class: 'stack',
+      style: 'display:grid;gap:12px',
       onsubmit: async (e) => {
         e.preventDefault();
         btn.disabled = true;
@@ -177,14 +402,11 @@ function codeForm(onCode, label = 'Confirmar') {
 }
 
 function viewChallenge(factor) {
-  show(
-    h(
-      'div',
-      { class: 'card narrow stack' },
-      h('h1', {}, 'Verificação em duas etapas'),
-      h('p', { class: 'muted small' }, 'Abra o app autenticador (Google Authenticator, Microsoft Authenticator, 1Password…) e digite o código do UniHealth.'),
-      codeForm(async (code) => (await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code })).error),
-    ),
+  authCard(
+    h('h1', {}, 'Verificação em duas etapas'),
+    h('p', { class: 'muted small' }, 'Abra o app autenticador e digite o código do UniHealth.'),
+    codeForm(async (code) => (await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code })).error),
+    h('button', { class: 'btn ghost', onclick: signOut }, 'Entrar com outra conta'),
   );
 }
 
@@ -193,80 +415,617 @@ async function viewEnroll(allFactors) {
   for (const f of allFactors.filter((x) => x.status === 'unverified')) await sb.auth.mfa.unenroll({ factorId: f.id });
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Painel ${new Date().toISOString().slice(0, 16)}` });
   if (error) return viewError(errText(error));
-  show(
-    h(
-      'div',
-      { class: 'card narrow stack' },
-      h('h1', {}, 'Ative a verificação em duas etapas'),
-      h('p', { class: 'muted small' }, 'Para mexer no catálogo, a conta precisa de um segundo passo. Escaneie o QR code com um app autenticador e digite o código que aparecer.'),
-      h('img', { class: 'qr', src: data.totp.qr_code, alt: 'QR code para o app autenticador' }),
-      h('p', { class: 'small muted center' }, 'Sem câmera? Digite esta chave no app: ', h('code', {}, data.totp.secret)),
-      codeForm(async (code) => (await sb.auth.mfa.challengeAndVerify({ factorId: data.id, code })).error, 'Ativar e entrar'),
-    ),
+  authCard(
+    h('h1', {}, 'Ative a verificação em duas etapas'),
+    h('p', { class: 'muted small' }, 'Escaneie o QR code com um app autenticador e digite o código que aparecer.'),
+    h('img', { class: 'qr', src: data.totp.qr_code, alt: 'QR code para o app autenticador' }),
+    h('p', { class: 'small muted center' }, 'Sem câmera? Digite esta chave no app: ', h('code', {}, data.totp.secret)),
+    codeForm(async (code) => (await sb.auth.mfa.challengeAndVerify({ factorId: data.id, code })).error, 'Ativar e entrar'),
   );
 }
 
 function viewDenied() {
-  show(
+  authCard(
+    h('h1', {}, 'Conta sem acesso'),
+    h('p', { class: 'muted' }, 'Esta conta entrou, mas não está na lista de administradores.'),
+    h('button', { class: 'btn dark full', onclick: signOut }, 'Entrar com outra conta'),
+  );
+}
+
+// ---------- estrutura do painel ----------
+
+const cache = { overview: null, foods: null, exercises: null };
+const VIEWS = {
+  inicio: { label: 'Visão geral', icon: 'home', title: () => `Olá, ${me.name || 'admin'}!`, sub: () => 'Como o UniHealth está hoje', render: viewOverview },
+  pessoas: { label: 'Pessoas e planos', icon: 'users', sub: () => 'Contas, aparelhos, limites e configurações', render: viewPeople },
+  ia: { label: 'Uso de IA', icon: 'ai', sub: () => 'Chamadas e custo por dia', render: viewAI },
+  feedback: { label: 'Feedback', icon: 'message', badge: (o) => o?.pending.feedback, sub: () => 'O que as pessoas mandaram pelo app', render: viewFeedback },
+  erros: { label: 'Erros', icon: 'bug', badge: (o) => o?.pending.errors_7d, sub: () => 'Erros enviados pelo app, agrupados pela mensagem', render: viewErrors },
+  denuncias: { label: 'Denúncias', icon: 'flag', badge: (o) => o?.pending.reports, sub: () => 'Parte social e resumos do treinador', render: viewReports },
+  site: { label: 'Site', icon: 'globe', sub: () => 'Visitas e cliques em unihealthapp.com.br', render: viewSite },
+  alimentos: { label: 'Alimentos', icon: 'food', group: 'Catálogo', sub: () => 'Banco de alimentos do app (TACO + painel)', render: viewFoods },
+  exercicios: { label: 'Exercícios', icon: 'dumbbell', group: 'Catálogo', sub: () => 'Biblioteca, músculos e fotos', render: viewExercises },
+  faltando: { label: 'Não encontrados', icon: 'missing', group: 'Catálogo', badge: (o) => o?.pending.misses, sub: () => 'Alimentos procurados que não existem no banco', render: viewMisses },
+};
+const currentView = () => {
+  const id = location.hash.replace(/^#\/?/, '');
+  return VIEWS[id] ? id : 'inicio';
+};
+const go = (id) => {
+  if (currentView() === id) renderShell();
+  else location.hash = `/${id}`;
+};
+window.addEventListener('hashchange', () => {
+  if (document.querySelector('.frame')) renderShell();
+});
+
+let pendingAfterRender = null;
+async function renderShell() {
+  const id = currentView();
+  const v = VIEWS[id];
+  if (!cache.overview) {
+    try {
+      cache.overview = await rpc('admin_overview');
+    } catch (e) {
+      return viewError(errText(e));
+    }
+  }
+  const o = cache.overview;
+  const navItem = (key) => {
+    const it = VIEWS[key];
+    const b = it.badge?.(o);
+    return h('button', { class: 'nav', 'aria-current': key === id ? 'page' : null, onclick: () => go(key) }, icon(it.icon), it.label, b ? h('span', { class: 'badge', 'aria-label': `${b} pendentes` }, b > 99 ? '99+' : b) : null);
+  };
+  const keys = Object.keys(VIEWS);
+  const side = h(
+    'nav',
+    { class: 'side', 'aria-label': 'Seções' },
+    h('div', { class: 'logo' }, logoMark(30), 'UniHealth'),
+    keys.filter((k) => !VIEWS[k].group).map(navItem),
+    h('div', { class: 'label' }, 'Catálogo'),
+    keys.filter((k) => VIEWS[k].group).map(navItem),
+    h('div', { class: 'foot' }, h('div', { class: 'account' }, me.email), h('button', { class: 'nav', onclick: signOut }, icon('logout'), 'Sair')),
+  );
+  const pendingTotal = (o.pending.feedback || 0) + (o.pending.reports || 0) + (o.pending.errors_7d || 0);
+  const firstPending = o.pending.feedback ? 'feedback' : o.pending.reports ? 'denuncias' : o.pending.errors_7d ? 'erros' : o.pending.misses ? 'faltando' : 'inicio';
+  const top = h(
+    'header',
+    { class: 'top' },
+    h('div', { class: 'title' }, h('h1', {}, v.title?.() ?? v.label), h('span', { class: 'sub' }, v.sub())),
+    h('button', { class: 'btn dark', onclick: () => openNewFood() }, icon('plus', 18), h('span', {}, 'Novo alimento')),
+    h('button', {
+      class: 'round', title: 'Atualizar dados', 'aria-label': 'Atualizar dados',
+      onclick: () => {
+        Object.assign(cache, { overview: null, foods: null, exercises: null });
+        renderShell().then(() => toast('Dados atualizados'));
+      },
+    }, icon('refresh')),
+    h('button', { class: 'round', title: 'Pendências', 'aria-label': `Pendências: ${pendingTotal}`, onclick: () => go(firstPending) }, icon('bell'), pendingTotal ? h('span', { class: 'dot' }) : null),
+    h('div', { class: 'avatar', title: me.email }, me.avatar ? h('img', { src: me.avatar, alt: '', referrerpolicy: 'no-referrer' }) : (me.name || '?').charAt(0).toUpperCase()),
+  );
+  const body = h('div', { class: 'grid' }, h('div', { class: 'skeleton' }));
+  $app.className = '';
+  $app.replaceChildren(h('div', { class: 'frame' }, side, h('main', { class: 'main' }, top, body)));
+  document.title = `${v.label} · Painel UniHealth`;
+  try {
+    await v.render(body, o);
+    const after = pendingAfterRender;
+    pendingAfterRender = null;
+    after?.();
+  } catch (e) {
+    console.error(e);
+    body.replaceChildren(h('div', { class: 'card' }, h('p', { class: 'msg error' }, errText(e))));
+  }
+}
+
+// ---------- visão geral ----------
+
+async function viewOverview(body, o) {
+  const series = o.series ?? [];
+  const days = series.map((x) => x.d);
+  const delta = o.active_prev_7d ? Math.round(((o.active_7d - o.active_prev_7d) / o.active_prev_7d) * 100) : null;
+  const ios = o.platforms.ios ?? 0;
+  const android = o.platforms.android ?? 0;
+  const pend = [
+    ['feedback', 'Feedback sem resposta', o.pending.feedback],
+    ['erros', 'Erros nos últimos 7 dias', o.pending.errors_7d],
+    ['denuncias', 'Denúncias abertas', o.pending.reports],
+    ['faltando', 'Alimentos não encontrados (30 dias)', o.pending.misses],
+  ];
+  const clear = pend.filter((p) => !p[2]).length;
+  const withPhoto = o.catalog.exercises ? (o.catalog.exercises - o.catalog.no_photo) / o.catalog.exercises : 0;
+
+  body.replaceChildren(
     h(
       'div',
-      { class: 'card narrow stack' },
-      h('h1', {}, 'Conta sem acesso ao painel'),
-      h('p', { class: 'muted' }, 'Esta conta entrou, mas não está na lista de administradores do catálogo.'),
-      h('button', { onclick: () => $sair.click() }, 'Entrar com outra conta'),
+      { class: 'grid g3' },
+      // pessoas
+      h(
+        'section',
+        { class: 'card dark-card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Pessoas no app'), h('button', { class: 'round', style: 'width:36px;height:36px;background:#2f2f2f;color:#fff;box-shadow:none', 'aria-label': 'Ver pessoas e planos', onclick: () => go('pessoas') }, icon('arrow', 18))),
+        h(
+          'div',
+          { class: 'big' },
+          h('div', {}, h('span', { class: 'n' }, num(o.users_total)), h('span', { class: 'l' }, 'contas criadas no total')),
+          h('span', { class: 'sep' }),
+          h('div', {}, h('span', { class: 'n' }, num(o.active_7d)), h('span', { class: 'l' }, 'usaram nos últimos 7 dias')),
+        ),
+        h('div', { class: 'bar-line' }),
+        h(
+          'div',
+          { class: 'tiles' },
+          h('div', { class: 'tile' }, icon('calendar', 18), h('span', { class: 'n' }, num(o.active_today)), h('span', { class: 'l' }, 'Hoje')),
+          h('div', { class: 'tile' }, icon('chart', 18), h('span', { class: 'n' }, num(o.active_30d)), h('span', { class: 'l' }, '30 dias')),
+          h('div', { class: 'tile' }, icon('plus', 18), h('span', { class: 'n' }, num(o.users_new_7d)), h('span', { class: 'l' }, 'Novas (7 dias)')),
+        ),
+      ),
+      // atividade
+      h(
+        'section',
+        { class: 'card glass' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Atividade'), delta === null ? null : h('span', { class: `delta${delta <= 0 ? ' flat' : ''}`, title: 'Pessoas ativas nos últimos 7 dias, comparado aos 7 dias anteriores' }, `${delta > 0 ? '+' : ''}${delta}% na semana`), h('span', { class: 'icon' }, icon('pie'))),
+        h('div', { class: 'legend' }, h('span', { style: '--c:#151515' }, 'Pessoas ativas'), h('span', { style: '--c:#a9a9a7' }, 'Contas novas')),
+        lineChart({
+          days,
+          label: `Pessoas ativas por dia nos últimos 14 dias. Hoje: ${o.active_today}.`,
+          series: [
+            { values: series.map((x) => x.active), color: '#151515', width: 2.6, fill: 'rgba(21,21,21,.05)' },
+            { values: series.map((x) => x.new), color: '#a9a9a7', width: 2 },
+          ],
+        }),
+        h('p', { class: 'muted small', style: 'margin-top:6px' }, 'Conta só quem tem conta (quem usa sem conta não aparece).'),
+      ),
+      // plataformas
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Aparelhos'), h('span', { class: 'icon' }, icon('chart'))),
+        h('p', { class: 'small', style: 'margin:-8px 0 14px' }, h('b', {}, `${num(Object.values(o.versions).reduce((a, b) => a + b, 0))} pessoas`), h('span', { class: 'muted' }, ' abriram o app em 30 dias')),
+        h(
+          'div',
+          { class: 'ring-wrap' },
+          h('div', { class: 'ring-legend' }, h('div', { style: '--c:#151515' }, 'iPhone', h('b', {}, num(ios))), h('div', { style: '--c:#8b8b89' }, 'Android', h('b', {}, num(android))), Object.entries(o.versions).slice(0, 3).map(([ver, n]) => h('div', { style: '--c:#d4d4d2' }, `Versão ${ver}`, h('b', {}, num(n))))),
+          ring([{ value: ios, color: '#151515' }, { value: android, color: '#8b8b89' }], num(ios + android), 'com conta'),
+        ),
+        h('div', { class: 'row', style: 'margin-top:18px' }, h('button', { class: 'round', style: 'width:40px;height:40px;background:#151515;color:#fff', 'aria-label': 'Ver pessoas e planos', onclick: () => go('pessoas') }, icon('users', 18)), h('button', { class: 'btn', style: 'flex:1', onclick: () => go('pessoas') }, 'Planos e limites', icon('sliders', 16))),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'grid g3' },
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Pendências'), h('span', { title: `${clear} de 4 em dia` }, ring([{ value: clear, color: '#151515' }, { value: 4 - clear, color: 'transparent' }], `${clear}/4`, null, 40))),
+        h(
+          'ul',
+          { class: 'todo' },
+          pend.map(([key, text, n]) => h('li', { class: n ? '' : 'done' }, h('button', { onclick: () => go(key) }, h('span', { class: 'box' }, n ? null : icon('check', 14)), h('span', { class: 't' }, text), h('span', { class: 'count' }, num(n))))),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'IA em 30 dias'), h('span', { class: 'icon' }, icon('ai'))),
+        h('div', { class: 'stats' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(o.ai_30d.calls)), h('span', { class: 'l' }, 'chamadas')), h('div', { class: 'stat' }, h('span', { class: 'n' }, usd(o.ai_30d.cost_usd)), h('span', { class: 'l' }, 'custo registrado'))),
+        h('p', { class: 'muted small', style: 'margin:14px 0' }, 'Fotos de prato registram tokens, não custo. Testes ficam de fora.'),
+        h('button', { class: 'btn', onclick: () => go('ia') }, 'Ver por dia', icon('arrow', 16)),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Site em 30 dias'), h('span', { class: 'icon' }, icon('globe'))),
+        h('div', { class: 'stats' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(o.site_30d.visits)), h('span', { class: 'l' }, 'visitas')), h('div', { class: 'stat' }, h('span', { class: 'n' }, num(o.site_30d.store)), h('span', { class: 'l' }, 'cliques na loja')), h('div', { class: 'stat' }, h('span', { class: 'n' }, num(o.site_30d.want_test)), h('span', { class: 'l' }, '"quero testar"'))),
+        h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: () => go('site') }, 'Ver origem das visitas', icon('arrow', 16))),
+      ),
+    ),
+    h('div', { class: 'top', style: 'padding:0' }, h('h2', { style: 'margin-right:auto' }, 'Catálogo'), h('span', { class: 'muted small' }, `${num(o.catalog.edited_30d)} edições pelo painel em 30 dias`)),
+    h(
+      'div',
+      { class: 'grid g4' },
+      h('button', { class: 'shortcut', onclick: () => go('alimentos') }, h('div', { class: 'row1' }, h('h2', {}, 'Alimentos'), icon('food')), h('span', { class: 'dot' }, `${num(o.catalog.foods)} ativos`), h('span', { class: 'desc' }, 'Valores por 100 g, medidas caseiras e apelidos da busca.')),
+      h('button', { class: 'shortcut', onclick: () => go('exercicios') }, h('div', { class: 'row1' }, h('h2', {}, 'Exercícios'), miniRing(withPhoto)), h('span', { class: 'dot' }, `${num(o.catalog.exercises)} ativos`), h('span', { class: 'desc' }, `${num(o.catalog.no_photo)} ainda sem foto.`)),
+      h('button', { class: 'shortcut', onclick: () => go('faltando') }, h('div', { class: 'row1' }, h('h2', {}, 'Não encontrados'), icon('missing')), h('span', { class: 'dot' }, `${num(o.pending.misses)} nomes em 30 dias`), h('span', { class: 'desc' }, 'O que as pessoas procuram e o banco não tem.')),
+      h('button', { class: 'add-tile', onclick: () => openNewFood() }, icon('plus'), 'Novo alimento'),
     ),
   );
 }
 
-// ---------- painel ----------
+// ---------- pessoas e planos ----------
 
-const state = { foods: null, exercises: null, tab: 'alimentos' };
+const LIMIT_FIELDS = [
+  ['meal_ai_daily', 'Análises de foto por dia'],
+  ['meal_ai_weekly', 'Análises de foto por semana'],
+  ['meal_text_daily', 'Registros por texto por dia'],
+  ['groups_owned', 'Grupos que pode criar'],
+  ['group_members', 'Pessoas por grupo'],
+  ['groups_joined', 'Grupos em que pode entrar'],
+];
+const PLAN_NAMES = { base: 'Base', plus: 'Plus', pro: 'Pro' };
+const SETTING_LABELS = {
+  founder_cutoff: 'Fundadores: contas criadas até',
+  founder_months: 'Meses de Pro para fundadores',
+  referral_days: 'Dias ganhos por indicação',
+  referral_max_days: 'Máximo de dias por indicação',
+  referral_needed_days: 'Dias de uso para a indicação valer',
+  referral_window_days: 'Prazo para cumprir (dias)',
+  referral_max_codes: 'Códigos de oferta por pessoa',
+};
+const CONFIG_LABELS = { coach_enabled: ['Resumo semanal do treinador (IA)', 'Liga ou desliga para todo mundo, na hora.'] };
 
-function viewPanel() {
-  const tabs = [
-    ['alimentos', 'Alimentos', viewFoods],
-    ['exercicios', 'Exercícios', viewExercises],
-    ['faltando', 'Não encontrados', viewMisses],
-  ];
-  const body = h('div');
-  const bar = h(
-    'div',
-    { class: 'tabs', role: 'tablist' },
-    tabs.map(([id, label, view]) =>
-      h('button', { role: 'tab', 'aria-selected': String(state.tab === id), onclick: () => { state.tab = id; viewPanel(); } }, label),
+async function viewPeople(body, o) {
+  const st = await rpc('admin_settings');
+  const totalVersions = Object.values(o.versions).reduce((a, b) => a + b, 0);
+
+  // limites por plano
+  const inputs = {};
+  const limitTable = h(
+    'table',
+    {},
+    h('thead', {}, h('tr', {}, h('th', {}, 'Limite'), st.limits.map((l) => h('th', { class: 'num' }, PLAN_NAMES[l.plan] ?? l.plan)))),
+    h(
+      'tbody',
+      {},
+      LIMIT_FIELDS.map(([key, label]) =>
+        h(
+          'tr',
+          {},
+          h('td', {}, label),
+          st.limits.map((l) => {
+            const input = h('input', { type: 'number', min: '0', max: '1000', step: '1', value: l[key] ?? '', placeholder: 'sem limite', 'aria-label': `${label} no plano ${PLAN_NAMES[l.plan]}` });
+            (inputs[l.plan] ??= {})[key] = [input, l[key]];
+            return h('td', { class: 'num' }, input);
+          }),
+        ),
+      ),
+      h(
+        'tr',
+        {},
+        h('td', {}, 'Modo treinador nos grupos'),
+        st.limits.map((l) => {
+          const input = h('input', { type: 'checkbox', checked: l.coach_mode, 'aria-label': `Modo treinador no plano ${PLAN_NAMES[l.plan]}` });
+          inputs[l.plan].coach_mode = [input, l.coach_mode];
+          return h('td', { class: 'num' }, input);
+        }),
+      ),
     ),
   );
-  show(bar, body);
-  const view = tabs.find(([id]) => id === state.tab)[2];
-  view(body).catch((e) => body.replaceChildren(h('p', { class: 'msg error' }, errText(e))));
+  const limitBox = msgBox();
+  const saveLimits = h('button', { class: 'btn dark' }, 'Salvar limites');
+  saveLimits.addEventListener('click', async () => {
+    const changes = {};
+    for (const [plan, fields] of Object.entries(inputs)) {
+      for (const [key, [input, old]] of Object.entries(fields)) {
+        const val = key === 'coach_mode' ? input.checked : input.value.trim() === '' ? null : Number(input.value);
+        if (val !== old) (changes[plan] ??= {})[key] = val;
+      }
+    }
+    if (!Object.keys(changes).length) return say(limitBox, 'Nada mudou.', 'ok');
+    const lines = Object.entries(changes).map(([p, c]) => `${PLAN_NAMES[p]}: ${Object.entries(c).map(([k, v]) => `${k} = ${v ?? 'sem limite'}`).join(', ')}`);
+    if (!confirm(`Isso vale para todo mundo, na hora:\n\n${lines.join('\n')}\n\nSalvar?`)) return;
+    saveLimits.disabled = true;
+    try {
+      for (const [plan, values] of Object.entries(changes)) await rpc('admin_update_plan_limits', { p_plan: plan, p_values: values });
+      toast('Limites salvos');
+      renderShell();
+    } catch (e) {
+      say(limitBox, errText(e));
+      saveLimits.disabled = false;
+    }
+  });
+
+  const configRows = Object.entries(st.config).map(([key, value]) => {
+    const [label, hint] = CONFIG_LABELS[key] ?? [key, ''];
+    if (typeof value !== 'boolean') return h('div', { class: 'switch' }, h('div', {}, h('b', {}, label), h('p', { class: 'muted small' }, JSON.stringify(value))));
+    const input = h('input', { type: 'checkbox', role: 'switch', checked: value, 'aria-label': label });
+    input.addEventListener('change', async () => {
+      const on = input.checked;
+      if (!confirm(`${on ? 'Ligar' : 'Desligar'} "${label}" para todo mundo agora?`)) {
+        input.checked = !on;
+        return;
+      }
+      try {
+        await rpc('admin_set_config', { p_key: key, p_value: on });
+        toast(on ? 'Ligado' : 'Desligado');
+      } catch (e) {
+        input.checked = !on;
+        toast(errText(e), true);
+      }
+    });
+    return h('label', { class: 'switch' }, h('div', {}, h('b', {}, label), hint ? h('p', { class: 'muted small' }, hint) : null), input);
+  });
+
+  body.replaceChildren(
+    h(
+      'div',
+      { class: 'grid g3' },
+      h(
+        'section',
+        { class: 'card dark-card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Contas')),
+        h('div', { class: 'big' }, h('div', {}, h('span', { class: 'n' }, num(o.users_total)), h('span', { class: 'l' }, 'no total')), h('span', { class: 'sep' }), h('div', {}, h('span', { class: 'n' }, num(o.users_new_30d)), h('span', { class: 'l' }, 'novas em 30 dias'))),
+        h('div', { class: 'bar-line' }),
+        h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('span', { class: 'n' }, num(o.active_today)), h('span', { class: 'l' }, 'ativas hoje')), h('div', { class: 'tile' }, h('span', { class: 'n' }, num(o.active_7d)), h('span', { class: 'l' }, '7 dias')), h('div', { class: 'tile' }, h('span', { class: 'n' }, num(o.active_30d)), h('span', { class: 'l' }, '30 dias'))),
+      ),
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Versões em uso'), h('span', { class: 'muted small' }, '30 dias')), hbars(Object.entries(o.versions).sort((a, b) => b[1] - a[1]), totalVersions)),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'O que fizeram'), h('span', { class: 'muted small' }, '7 dias')),
+        hbars(Object.entries(o.events_7d).map(([k, v]) => [{ abriu: 'Abriram o app', treino: 'Treinos salvos', refeicao: 'Refeições salvas' }[k] ?? k, v]).sort((a, b) => b[1] - a[1])),
+        h('h3', {}, 'Parte social'),
+        h('dl', { class: 'kv' }, h('dt', {}, 'Perfis sociais'), h('dd', {}, num(o.social.profiles)), h('dt', {}, 'Grupos'), h('dd', {}, num(o.social.groups)), h('dt', {}, 'Eventos no feed (7 dias)'), h('dd', {}, num(o.social.feed_7d))),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'grid g2-1' },
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Limites por plano'), h('span', { class: 'icon' }, icon('sliders'))), h('p', { class: 'muted small', style: 'margin:-6px 0 10px' }, 'Vazio = sem limite. Vale para todo mundo assim que salvar.'), h('div', { class: 'table-wrap' }, limitTable), limitBox, h('div', { class: 'actions' }, saveLimits)),
+      h(
+        'div',
+        { class: 'grid' },
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Configurações do app')), configRows.length ? configRows : h('p', { class: 'muted small' }, 'Nenhuma configuração.')),
+        h(
+          'section',
+          { class: 'card' },
+          h('div', { class: 'card-head' }, h('h2', {}, 'Assinaturas e regras')),
+          h('dl', { class: 'kv' }, Object.entries(st.plans).map(([p, n]) => [h('dt', {}, `Assinantes ${PLAN_NAMES[p] ?? p}`), h('dd', {}, num(n))]), Object.entries(st.grants).map(([p, n]) => [h('dt', {}, `Ganhos: ${p}`), h('dd', {}, num(n))])),
+          !Object.keys(st.plans).length && !Object.keys(st.grants).length ? h('p', { class: 'muted small' }, 'Nenhuma assinatura ou plano ganho ativo.') : null,
+          h('h3', {}, 'Fundadores e indicações'),
+          h('dl', { class: 'kv' }, Object.entries(SETTING_LABELS).map(([k, label]) => [h('dt', {}, label), h('dd', {}, k === 'founder_cutoff' ? new Date(st.settings?.[k]).toLocaleDateString('pt-BR') : num(st.settings?.[k]))])),
+        ),
+      ),
+    ),
+  );
 }
-function goTo(tab, after) {
-  state.tab = tab;
-  viewPanel();
-  if (after) setTimeout(after, 0);
+
+// ---------- IA ----------
+
+let aiDays = 30;
+async function viewAI(body) {
+  const d = await rpc('admin_ai', { p_days: aiDays });
+  const days = d.series.map((x) => x.d);
+  const sum = (k) => d.series.reduce((a, x) => a + Number(x[k]), 0);
+  const kindName = { prato: 'Foto do prato', texto: 'Registro por texto', coach: 'Resumo do treinador', avatar: 'Checagem de foto de perfil' };
+  body.replaceChildren(
+    h('div', { class: 'row' }, seg([[7, '7 dias'], [30, '30 dias'], [90, '90 dias']], aiDays, (v) => { aiDays = v; renderShell(); }, 'Período')),
+    h(
+      'div',
+      { class: 'grid g4' },
+      [['prato', 'fotos de prato'], ['texto', 'registros por texto'], ['coach', 'resumos do treinador']].map(([k, l]) => h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum(k))), h('span', { class: 'l' }, l)))),
+      h('section', { class: 'card dark-card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, usd(sum('cost'))), h('span', { class: 'l', style: 'color:#b5b5b3' }, 'custo registrado'))),
+    ),
+    h(
+      'section',
+      { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'Chamadas por dia')),
+      h('div', { class: 'legend' }, h('span', { style: '--c:#151515' }, 'Foto do prato'), h('span', { style: '--c:#8b8b89' }, 'Registro por texto'), h('span', { style: '--c:#cfcfcd' }, 'Treinador')),
+      barChart({
+        days,
+        label: `Chamadas de IA por dia nos últimos ${aiDays} dias`,
+        stacks: [
+          { name: 'Foto do prato', color: '#151515', values: d.series.map((x) => x.prato) },
+          { name: 'Registro por texto', color: '#8b8b89', values: d.series.map((x) => x.texto) },
+          { name: 'Treinador', color: '#cfcfcd', values: d.series.map((x) => x.coach) },
+        ],
+      }),
+    ),
+    h(
+      'section',
+      { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'Por modelo'), d.heavy_users ? h('span', { class: 'tag' }, `${d.heavy_users} pessoa(s) com 20+ fotos no período`) : null),
+      d.by_model.length
+        ? h(
+            'div',
+            { class: 'table-wrap' },
+            h(
+              'table',
+              {},
+              h('thead', {}, h('tr', {}, h('th', {}, 'Uso'), h('th', {}, 'Modelo'), h('th', { class: 'num' }, 'Chamadas'), h('th', { class: 'num' }, 'Tokens entrada'), h('th', { class: 'num' }, 'Saída'), h('th', { class: 'num' }, 'Lidos do cache'), h('th', { class: 'num' }, 'Custo'))),
+              h(
+                'tbody',
+                {},
+                d.by_model.map((r) =>
+                  h('tr', {}, h('td', {}, kindName[r.kind] ?? r.kind, r.test ? h('span', { class: 'tag grey' }, 'teste') : null), h('td', { class: 'small' }, r.model ?? '—'), h('td', { class: 'num' }, num(r.calls)), h('td', { class: 'num' }, num(r.input)), h('td', { class: 'num' }, num(r.output)), h('td', { class: 'num' }, num(r.cache_read)), h('td', { class: 'num' }, r.cost === null ? '—' : usd(r.cost))),
+                ),
+              ),
+            ),
+          )
+        : empty('Nenhuma chamada no período'),
+    ),
+  );
+}
+
+// ---------- feedback ----------
+
+let fbFilter = 'open';
+async function resolveToggle(kind, ref, on) {
+  try {
+    await rpc('admin_resolve', { p_kind: kind, p_ref: ref, p_on: on });
+    cache.overview = null;
+    toast(on ? 'Marcado como resolvido' : 'Reaberto');
+    renderShell();
+  } catch (e) {
+    toast(errText(e), true);
+  }
+}
+const resolveBtn = (kind, ref, resolved) => h('button', { class: `btn small${resolved ? '' : ' dark'}`, onclick: () => resolveToggle(kind, ref, !resolved) }, resolved ? 'Reabrir' : icon('check', 16), resolved ? null : 'Resolvido');
+
+async function viewFeedback(body) {
+  const rows = await rpc('admin_feedback', { p_limit: 300 });
+  const list = rows.filter((r) => fbFilter === 'all' || !r.resolved_at);
+  const kindName = { bug: 'Problema', ideia: 'Ideia', sugestao: 'Sugestão', elogio: 'Elogio', outro: 'Outro' };
+  body.replaceChildren(
+    h('div', { class: 'row' }, seg([['open', `Abertos (${rows.filter((r) => !r.resolved_at).length})`], ['all', `Todos (${rows.length})`]], fbFilter, (v) => { fbFilter = v; renderShell(); }, 'Filtro')),
+    list.length
+      ? h(
+          'div',
+          { class: 'items' },
+          list.map((r) => {
+            const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.contact ?? '');
+            return h(
+              'article',
+              { class: `item${r.resolved_at ? ' resolved' : ''}` },
+              h('div', { class: 'head' }, h('span', { class: 'tag' }, kindName[r.kind] ?? r.kind ?? 'Feedback'), h('span', { class: 'muted small' }, when(r.created_at)), r.resolved_at ? h('span', { class: 'tag grey' }, 'resolvido') : null),
+              h('p', { class: 'msgtext' }, r.message),
+              h('div', { class: 'meta' }, r.contact ? h('span', {}, 'Contato: ', isEmail ? h('a', { href: `mailto:${r.contact}` }, r.contact) : r.contact) : h('span', {}, 'Sem contato'), r.app_version ? h('span', {}, `Versão ${r.app_version}`) : null, r.device ? h('span', {}, r.device) : null, r.screen ? h('span', {}, `Tela ${r.screen}`) : null),
+              h(
+                'div',
+                { class: 'acts' },
+                r.screenshot_path
+                  ? h('button', {
+                      class: 'btn small',
+                      onclick: async () => {
+                        const { data, error } = await sb.storage.from('feedback').createSignedUrl(r.screenshot_path, 300);
+                        if (error) return toast(errText(error), true);
+                        window.open(data.signedUrl, '_blank', 'noopener');
+                      },
+                    }, icon('image', 16), 'Ver captura')
+                  : null,
+                resolveBtn('feedback', r.id, !!r.resolved_at),
+              ),
+            );
+          }),
+        )
+      : h('section', { class: 'card' }, empty(fbFilter === 'open' ? 'Nada em aberto' : 'Nenhum feedback ainda', 'O que as pessoas mandarem pela tela "Enviar feedback" do app aparece aqui.')),
+  );
+}
+
+// ---------- erros ----------
+
+let errDays = 30;
+let errFilter = 'open';
+async function viewErrors(body) {
+  const rows = await rpc('admin_errors', { p_days: errDays });
+  const list = rows.filter((r) => errFilter === 'all' || !r.resolved_at);
+  body.replaceChildren(
+    h(
+      'div',
+      { class: 'row' },
+      seg([[7, '7 dias'], [30, '30 dias'], [90, '90 dias']], errDays, (v) => { errDays = v; renderShell(); }, 'Período'),
+      seg([['open', 'Abertos'], ['all', 'Todos']], errFilter, (v) => { errFilter = v; renderShell(); }, 'Filtro'),
+    ),
+    list.length
+      ? h(
+          'div',
+          { class: 'items' },
+          list.map((r) =>
+            h(
+              'article',
+              { class: `item${r.resolved_at ? ' resolved' : ''}` },
+              h('div', { class: 'head' }, r.fatal ? h('span', { class: 'tag bad' }, 'fechou o app') : h('span', { class: 'tag' }, 'erro'), h('b', {}, `${num(r.n)}×`), h('span', { class: 'muted small' }, `${num(r.users)} pessoa(s) · última vez ${when(r.last)}`), r.resolved_at ? h('span', { class: 'tag grey' }, 'resolvido') : null),
+              h('p', { class: 'msgtext', style: 'font-size:14px' }, r.message.split('\n')[0]),
+              h('div', { class: 'meta' }, r.versions?.length ? h('span', {}, `Versões ${r.versions.join(', ')}`) : null, r.screens?.length ? h('span', {}, `Telas ${r.screens.join(', ')}`) : null, r.device ? h('span', {}, r.device) : null, h('span', {}, `Primeira vez ${when(r.first)}`)),
+              h('details', {}, h('summary', {}, 'Mensagem completa e pilha'), h('pre', {}, `${r.message}\n\n${r.stack ?? ''}`)),
+              h('div', { class: 'acts' }, resolveBtn('erro', r.ref, !!r.resolved_at)),
+            ),
+          ),
+        )
+      : h('section', { class: 'card' }, empty('Nenhum erro em aberto', `Nada registrado nos últimos ${errDays} dias${errFilter === 'open' ? ' que ainda esteja aberto' : ''}.`)),
+  );
+}
+
+// ---------- denúncias ----------
+
+async function viewReports(body) {
+  const d = await rpc('admin_reports');
+  const social = d.social.map((r) =>
+    h(
+      'article',
+      { class: `item${r.resolved_at ? ' resolved' : ''}` },
+      h('div', { class: 'head' }, h('span', { class: 'tag' }, r.about_post ? 'post no feed' : 'perfil'), h('b', {}, `@${r.reported ?? 'conta apagada'}`), h('span', { class: 'muted small' }, `denunciado por @${r.reporter ?? '?'} · ${when(r.created_at)}`), r.reported_total > 1 ? h('span', { class: 'tag bad' }, `${r.reported_total} denúncias`) : null),
+      h('p', {}, h('b', {}, 'Motivo: '), r.reason ?? '—'),
+      r.details ? h('p', { class: 'msgtext muted' }, r.details) : null,
+      h('div', { class: 'acts' }, resolveBtn('denuncia', r.id, !!r.resolved_at)),
+    ),
+  );
+  const coach = d.coach.map((r) =>
+    h(
+      'article',
+      { class: `item${r.resolved_at ? ' resolved' : ''}` },
+      h('div', { class: 'head' }, h('span', { class: 'tag' }, 'resumo do treinador'), h('span', { class: 'muted small' }, `semana de ${new Date(`${r.week_start}T12:00:00`).toLocaleDateString('pt-BR')} · ${when(r.created_at)}`)),
+      h('p', {}, h('b', {}, 'Motivo: '), r.reason ?? '—'),
+      r.details ? h('p', { class: 'msgtext muted' }, r.details) : null,
+      h('div', { class: 'acts' }, resolveBtn('denuncia_coach', String(r.id), !!r.resolved_at)),
+    ),
+  );
+  body.replaceChildren(
+    h('section', {}, h('h2', { style: 'margin:0 0 12px' }, 'Parte social'), social.length ? h('div', { class: 'items' }, social) : h('div', { class: 'card' }, empty('Nenhuma denúncia', 'Quando alguém denunciar um perfil ou post, aparece aqui.'))),
+    h('section', {}, h('h2', { style: 'margin:0 0 12px' }, 'Resumos do treinador'), coach.length ? h('div', { class: 'items' }, coach) : h('div', { class: 'card' }, empty('Nenhuma denúncia de resumo'))),
+  );
+}
+
+// ---------- site ----------
+
+let siteDays = 30;
+async function viewSite(body) {
+  const d = await rpc('admin_site', { p_days: siteDays });
+  const days = d.series.map((x) => x.d);
+  const sum = (k) => d.series.reduce((a, x) => a + x[k], 0);
+  const platName = { ios: 'iPhone', android: 'Android', outro: 'Computador / outro' };
+  body.replaceChildren(
+    h('div', { class: 'row' }, seg([[7, '7 dias'], [30, '30 dias'], [90, '90 dias']], siteDays, (v) => { siteDays = v; renderShell(); }, 'Período')),
+    h(
+      'div',
+      { class: 'grid g4' },
+      h('section', { class: 'card dark-card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('visita'))), h('span', { class: 'l', style: 'color:#b5b5b3' }, 'visitas'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('loja'))), h('span', { class: 'l' }, 'cliques na loja'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('quero_testar'))), h('span', { class: 'l' }, '"quero testar"'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(d.signups)), h('span', { class: 'l' }, 'cadastros na lista'))),
+    ),
+    h(
+      'div',
+      { class: 'grid g2-1' },
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Visitas por dia')),
+        h('div', { class: 'legend' }, h('span', { style: '--c:#151515' }, 'Visitas'), h('span', { style: '--c:#a9a9a7' }, 'Cliques na loja')),
+        lineChart({ width: 560, height: 220, days, label: `Visitas ao site por dia nos últimos ${siteDays} dias`, xLabel: siteDays > 14 ? dayLabel : weekLetter, series: [{ values: d.series.map((x) => x.visita), color: '#151515', width: 2.4, fill: 'rgba(21,21,21,.05)' }, { values: d.series.map((x) => x.loja), color: '#a9a9a7', width: 2 }] }),
+      ),
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Aparelho de quem visita')), hbars(Object.entries(d.platforms).map(([k, v]) => [platName[k] ?? k, v]).sort((a, b) => b[1] - a[1])), h('h3', {}, 'Versão da página'), hbars(Object.entries(d.variants).map(([k, v]) => [`Versão ${k.toUpperCase()}`, v]))),
+    ),
+    h(
+      'section',
+      { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'De onde vieram')),
+      d.sources.length
+        ? h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Origem'), h('th', {}, 'Campanha'), h('th', { class: 'num' }, 'Eventos'), h('th', { class: 'num' }, 'Cliques na loja'))), h('tbody', {}, d.sources.map((r) => h('tr', {}, h('td', {}, r.source), h('td', { class: 'muted' }, r.campaign || '—'), h('td', { class: 'num' }, num(r.n)), h('td', { class: 'num' }, num(r.store)))))))
+        : empty('Sem visitas no período'),
+    ),
+  );
 }
 
 // ---------- alimentos ----------
 
 const FOOD_COLS = 'id,name,category,kcal,protein,fat,carbs,fiber,sodium,source,measure_label,measure_g,aliases,popular,active,updated_at';
-let openFood = null; // função que abre o formulário (usada pela aba "Não encontrados")
+let openFood = null;
+/** Abre o formulário de alimento novo (botão do topo e atalhos). */
+function openNewFood(prefill) {
+  pendingAfterRender = () => openFood?.(prefill ?? null);
+  if (currentView() === 'alimentos' && openFood) {
+    pendingAfterRender = null;
+    openFood(prefill ?? null);
+  } else go('alimentos');
+}
 
 async function viewFoods(body) {
-  body.replaceChildren(h('p', { class: 'muted' }, 'Carregando alimentos…'));
-  if (!state.foods) state.foods = await loadAll('foods', FOOD_COLS, 'id');
-  const search = h('input', { type: 'search', placeholder: 'Buscar por nome ou apelido', 'aria-label': 'Buscar alimento' });
+  if (!cache.foods) cache.foods = await loadAll('foods', FOOD_COLS, 'id');
+  const { input: search, el: searchEl } = searchBox('Buscar por nome ou apelido');
   const showOff = h('input', { type: 'checkbox' });
+  const popOnly = h('input', { type: 'checkbox' });
   const list = h('ul', { class: 'list' });
   const count = h('span', { class: 'muted small' });
-  const panel = h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Escolha um alimento na lista ou crie um novo.'));
+  const panel = h('div', { class: 'card editor' }, empty('Escolha um alimento', 'Ou crie um novo pelo botão "Novo alimento".'));
   let current = null;
 
   const render = () => {
     const terms = norm(search.value).split(/\s+/).filter(Boolean);
-    const rows = state.foods.filter((f) => (showOff.checked || f.active) && matches(terms, f.name, (f.aliases ?? []).join(' ')));
-    count.textContent = `${rows.length} de ${state.foods.length}`;
+    const rows = cache.foods.filter((f) => (showOff.checked || f.active) && (!popOnly.checked || f.popular) && matches(terms, f.name, (f.aliases ?? []).join(' ')));
+    count.textContent = `${num(rows.length)} de ${num(cache.foods.length)}`;
     list.replaceChildren(
-      ...rows.slice(0, 200).map((f) =>
+      ...rows.slice(0, 250).map((f) =>
         h(
           'li',
           {},
@@ -282,35 +1041,31 @@ async function viewFoods(body) {
       ),
     );
   };
-
   const edit = (f) => {
     current = f?.id ?? null;
     render();
-    panel.replaceChildren(foodForm(f, (saved) => {
-      const i = state.foods.findIndex((x) => x.id === saved.id);
-      if (i >= 0) state.foods[i] = saved;
-      else state.foods.push(saved);
-      current = saved.id;
-      render();
-      edit(saved);
-    }));
+    panel.replaceChildren(
+      foodForm(f, (saved) => {
+        const i = cache.foods.findIndex((x) => x.id === saved.id);
+        if (i >= 0) cache.foods[i] = saved;
+        else cache.foods.push(saved);
+        cache.overview = null;
+        toast('Alimento salvo');
+        edit(saved);
+      }),
+    );
     panel.scrollIntoView({ block: 'nearest' });
   };
   openFood = (prefill) => edit(prefill ? { ...prefill, _new: true } : null);
 
   search.addEventListener('input', render);
   showOff.addEventListener('change', render);
+  popOnly.addEventListener('change', render);
   body.replaceChildren(
     h(
       'div',
       { class: 'split' },
-      h(
-        'div',
-        {},
-        h('div', { class: 'toolbar' }, search, h('button', { class: 'primary', onclick: () => edit(null) }, 'Novo alimento')),
-        h('div', { class: 'toolbar' }, h('label', { class: 'check' }, showOff, 'Mostrar desativados'), count),
-        list,
-      ),
+      h('div', {}, h('div', { class: 'toolbar' }, searchEl), h('div', { class: 'toolbar' }, h('label', { class: 'check' }, popOnly, 'Só populares'), h('label', { class: 'check' }, showOff, 'Desativados'), h('span', { style: 'margin-left:auto' }, count)), list),
       panel,
     ),
   );
@@ -320,29 +1075,28 @@ async function viewFoods(body) {
 function foodForm(f, onSaved) {
   const isNew = !f || f._new;
   const v = f ?? {};
-  const cats = [...new Set(state.foods.map((x) => x.category))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const listId = 'cats-list';
-  const num = (value, attrs = {}) => h('input', { type: 'number', step: 'any', min: '0', value: value ?? '', ...attrs });
+  const cats = [...new Set(cache.foods.map((x) => x.category))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const numIn = (value, attrs = {}) => h('input', { type: 'number', step: 'any', min: '0', value: value ?? '', ...attrs });
   const el = {
     name: h('input', { value: v.name ?? '', maxlength: '120', required: true }),
-    category: h('input', { value: v.category ?? '', list: listId, maxlength: '80', required: true }),
-    kcal: num(v.kcal, { max: '900', required: true }),
-    protein: num(v.protein, { max: '100' }),
-    fat: num(v.fat, { max: '100' }),
-    carbs: num(v.carbs, { max: '100' }),
-    fiber: num(v.fiber, { max: '100' }),
-    sodium: num(v.sodium, { max: '40000' }),
+    category: h('input', { value: v.category ?? '', list: 'cats-list', maxlength: '80', required: true }),
+    kcal: numIn(v.kcal, { max: '900', required: true }),
+    protein: numIn(v.protein, { max: '100' }),
+    fat: numIn(v.fat, { max: '100' }),
+    carbs: numIn(v.carbs, { max: '100' }),
+    fiber: numIn(v.fiber, { max: '100' }),
+    sodium: numIn(v.sodium, { max: '40000' }),
     measureLabel: h('input', { value: v.measure_label ?? '', maxlength: '40', placeholder: 'ex.: fatia média' }),
-    measureG: num(v.measure_g, { min: '1', max: '2000', placeholder: 'g' }),
+    measureG: numIn(v.measure_g, { min: '1', max: '2000', placeholder: 'g' }),
     aliases: h('textarea', { placeholder: 'Um por linha. Ex.: frango grelhado' }, (v.aliases ?? []).join('\n')),
     popular: h('input', { type: 'checkbox', checked: v.popular }),
     active: h('input', { type: 'checkbox', checked: isNew || v.active }),
   };
   const box = msgBox();
-  const save = h('button', { class: 'primary', type: 'submit' }, isNew ? 'Criar alimento' : 'Salvar');
+  const save = h('button', { class: 'btn dark', type: 'submit' }, isNew ? 'Criar alimento' : 'Salvar');
   const toNum = (input) => (input.value.trim() === '' ? null : Number(input.value));
 
-  const form = h(
+  return h(
     'form',
     {
       onsubmit: async (e) => {
@@ -352,19 +1106,9 @@ function foodForm(f, onSaved) {
         if (!!ml !== (mg !== null)) return say(box, 'A medida caseira precisa do nome e dos gramas (ou deixe os dois vazios).');
         const aliases = [...new Set(el.aliases.value.split('\n').map((x) => x.trim()).filter((x) => x.length >= 2))];
         const row = {
-          name: el.name.value.trim(),
-          category: el.category.value.trim(),
-          kcal: toNum(el.kcal),
-          protein: toNum(el.protein),
-          fat: toNum(el.fat),
-          carbs: toNum(el.carbs),
-          fiber: toNum(el.fiber),
-          sodium: toNum(el.sodium),
-          measure_label: ml || null,
-          measure_g: ml ? mg : null,
-          aliases,
-          popular: el.popular.checked,
-          active: el.active.checked,
+          name: el.name.value.trim(), category: el.category.value.trim(), kcal: toNum(el.kcal), protein: toNum(el.protein), fat: toNum(el.fat),
+          carbs: toNum(el.carbs), fiber: toNum(el.fiber), sodium: toNum(el.sodium), measure_label: ml || null, measure_g: ml ? mg : null,
+          aliases, popular: el.popular.checked, active: el.active.checked,
         };
         save.disabled = true;
         say(box, 'Salvando…', 'ok');
@@ -376,34 +1120,19 @@ function foodForm(f, onSaved) {
       },
     },
     h('h2', {}, isNew ? 'Novo alimento' : v.name),
-    isNew ? null : h('p', { class: 'muted small' }, `Id ${v.id} · fonte ${v.source} · alterado em ${new Date(v.updated_at).toLocaleString('pt-BR')}`),
-    h(
-      'div',
-      { class: 'grid' },
-      h('label', { class: 'wide' }, 'Nome (como na TACO: "Alimento, tipo, preparo")', el.name),
-      h('label', { class: 'wide' }, 'Categoria', el.category, h('datalist', { id: listId }, cats.map((c) => h('option', { value: c })))),
-    ),
+    isNew ? null : h('p', { class: 'muted small', style: 'margin-top:4px' }, `Id ${v.id} · fonte ${v.source} · alterado em ${when(v.updated_at)}`),
+    h('div', { class: 'fgrid', style: 'margin-top:16px' }, h('label', { class: 'wide' }, 'Nome (como na TACO: "Alimento, tipo, preparo")', el.name), h('label', { class: 'wide' }, 'Categoria', el.category, h('datalist', { id: 'cats-list' }, cats.map((c) => h('option', { value: c }))))),
     h('h3', {}, 'Por 100 g'),
-    h(
-      'div',
-      { class: 'grid' },
-      h('label', {}, 'Calorias (kcal)', el.kcal),
-      h('label', {}, 'Proteína (g)', el.protein),
-      h('label', {}, 'Carboidrato (g)', el.carbs),
-      h('label', {}, 'Gordura (g)', el.fat),
-      h('label', {}, 'Fibra (g)', el.fiber),
-      h('label', {}, 'Sódio (mg)', el.sodium),
-    ),
+    h('div', { class: 'fgrid' }, h('label', {}, 'Calorias (kcal)', el.kcal), h('label', {}, 'Proteína (g)', el.protein), h('label', {}, 'Carboidrato (g)', el.carbs), h('label', {}, 'Gordura (g)', el.fat), h('label', {}, 'Fibra (g)', el.fiber), h('label', {}, 'Sódio (mg)', el.sodium)),
     h('h3', {}, 'Medida caseira extra (opcional)'),
-    h('div', { class: 'grid' }, h('label', {}, 'Nome da medida', el.measureLabel), h('label', {}, 'Gramas', el.measureG)),
+    h('div', { class: 'fgrid' }, h('label', {}, 'Nome da medida', el.measureLabel), h('label', {}, 'Gramas', el.measureG)),
     h('h3', {}, 'Apelidos na busca'),
     el.aliases,
-    h('div', { class: 'row', style: 'margin-top:12px' }, h('label', { class: 'check' }, el.popular, 'Popular (sobe na busca)'), h('label', { class: 'check' }, el.active, 'Ativo (aparece no app)')),
-    h('p', { class: 'muted small' }, 'Nada é apagado: para tirar um alimento do app, desmarque "Ativo". O histórico das pessoas continua funcionando.'),
+    h('div', { class: 'row', style: 'margin-top:14px' }, h('label', { class: 'check' }, el.popular, 'Popular (sobe na busca)'), h('label', { class: 'check' }, el.active, 'Ativo (aparece no app)')),
+    h('p', { class: 'muted small', style: 'margin-top:8px' }, 'Nada é apagado: para tirar um alimento do app, desmarque "Ativo". O histórico das pessoas continua funcionando.'),
     box,
     h('div', { class: 'actions' }, save),
   );
-  return form;
 }
 
 // ---------- exercícios ----------
@@ -411,23 +1140,20 @@ function foodForm(f, onSaved) {
 const EX_COLS = 'name,muscle_group,unit,muscles,secondary,region,photo_folder,photo_id,photo_count,source,active,updated_at';
 
 async function viewExercises(body) {
-  body.replaceChildren(h('p', { class: 'muted' }, 'Carregando exercícios…'));
-  if (!state.exercises) state.exercises = await loadAll('exercises', EX_COLS, 'name');
-  const search = h('input', { type: 'search', placeholder: 'Buscar exercício', 'aria-label': 'Buscar exercício' });
+  if (!cache.exercises) cache.exercises = await loadAll('exercises', EX_COLS, 'name');
+  const { input: search, el: searchEl } = searchBox('Buscar exercício');
   const group = h('select', { 'aria-label': 'Grupo' }, h('option', { value: '' }, 'Todos os grupos'), GROUPS.map((g) => h('option', { value: g }, g)));
   const noPhoto = h('input', { type: 'checkbox' });
   const showOff = h('input', { type: 'checkbox' });
   const list = h('ul', { class: 'list' });
   const count = h('span', { class: 'muted small' });
-  const panel = h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Escolha um exercício na lista ou crie um novo.'));
+  const panel = h('div', { class: 'card editor' }, empty('Escolha um exercício', 'Ou crie um novo.'));
   let current = null;
 
   const render = () => {
     const terms = norm(search.value).split(/\s+/).filter(Boolean);
-    const rows = state.exercises.filter(
-      (x) => (showOff.checked || x.active) && (!group.value || x.muscle_group === group.value) && (!noPhoto.checked || !x.photo_count) && matches(terms, x.name),
-    );
-    count.textContent = `${rows.length} de ${state.exercises.length}`;
+    const rows = cache.exercises.filter((x) => (showOff.checked || x.active) && (!group.value || x.muscle_group === group.value) && (!noPhoto.checked || !x.photo_count) && matches(terms, x.name));
+    count.textContent = `${num(rows.length)} de ${num(cache.exercises.length)}`;
     list.replaceChildren(
       ...rows.slice(0, 300).map((x) =>
         h(
@@ -447,13 +1173,16 @@ async function viewExercises(body) {
   const edit = (x) => {
     current = x?.name ?? null;
     render();
-    panel.replaceChildren(exerciseForm(x, (saved) => {
-      const i = state.exercises.findIndex((y) => y.name === saved.name);
-      if (i >= 0) state.exercises[i] = saved;
-      else state.exercises.push(saved);
-      render();
-      edit(saved);
-    }));
+    panel.replaceChildren(
+      exerciseForm(x, (saved) => {
+        const i = cache.exercises.findIndex((y) => y.name === saved.name);
+        if (i >= 0) cache.exercises[i] = saved;
+        else cache.exercises.push(saved);
+        cache.overview = null;
+        toast('Exercício salvo');
+        edit(saved);
+      }),
+    );
     panel.scrollIntoView({ block: 'nearest' });
   };
   for (const c of [search, group, noPhoto, showOff]) c.addEventListener(c === search ? 'input' : 'change', render);
@@ -464,8 +1193,8 @@ async function viewExercises(body) {
       h(
         'div',
         {},
-        h('div', { class: 'toolbar' }, search, h('button', { class: 'primary', onclick: () => edit(null) }, 'Novo exercício')),
-        h('div', { class: 'toolbar' }, group, h('label', { class: 'check' }, noPhoto, 'Só sem foto'), h('label', { class: 'check' }, showOff, 'Desativados'), count),
+        h('div', { class: 'toolbar' }, searchEl, h('button', { class: 'btn dark', onclick: () => edit(null) }, icon('plus', 18), 'Novo')),
+        h('div', { class: 'toolbar' }, group, h('label', { class: 'check' }, noPhoto, 'Só sem foto'), h('label', { class: 'check' }, showOff, 'Desativados'), h('span', { style: 'margin-left:auto' }, count)),
         list,
       ),
       panel,
@@ -495,12 +1224,12 @@ async function toJpeg(file) {
 function exerciseForm(x, onSaved) {
   const isNew = !x;
   const v = x ?? { muscles: [], secondary: [], unit: 'reps', muscle_group: 'Peito', photo_count: 0, active: true };
-  const regions = [...new Set(state.exercises.map((e) => e.region).filter(Boolean))].sort();
+  const regions = [...new Set(cache.exercises.map((e) => e.region).filter(Boolean))].sort();
   const el = {
     name: h('input', { value: v.name ?? '', maxlength: '80', required: true, readonly: !isNew }),
     group: h('select', {}, GROUPS.map((g) => h('option', { value: g, selected: g === v.muscle_group }, g))),
     unit: h('select', {}, Object.entries(UNITS).map(([k, l]) => h('option', { value: k, selected: k === v.unit }, l))),
-    region: h('input', { value: v.region ?? '', maxlength: '40', list: 'regions-list', placeholder: 'ex.: peito-reto ou m:chest' }),
+    region: h('input', { value: v.region ?? '', maxlength: '40', list: 'regions-list', placeholder: 'ex.: peito-reto' }),
     active: h('input', { type: 'checkbox', checked: v.active }),
     photo0: h('input', { type: 'file', accept: 'image/*' }),
     photo1: h('input', { type: 'file', accept: 'image/*' }),
@@ -531,15 +1260,15 @@ function exerciseForm(x, onSaved) {
   el.photo1.addEventListener('change', previewNew);
 
   const box = msgBox();
-  const save = h('button', { class: 'primary', type: 'submit' }, isNew ? 'Criar exercício' : 'Salvar');
-  const form = h(
+  const save = h('button', { class: 'btn dark', type: 'submit' }, isNew ? 'Criar exercício' : 'Salvar');
+  return h(
     'form',
     {
       onsubmit: async (e) => {
         e.preventDefault();
         const name = el.name.value.trim().replace(/\s+/g, ' ');
         if (name.length < 2) return say(box, 'Dê um nome ao exercício.');
-        if (isNew && state.exercises.some((y) => norm(y.name) === norm(name))) return say(box, 'Já existe um exercício com esse nome.');
+        if (isNew && cache.exercises.some((y) => norm(y.name) === norm(name))) return say(box, 'Já existe um exercício com esse nome.');
         const muscles = [];
         const secondary = [];
         for (const [id] of MUSCLES) {
@@ -547,14 +1276,7 @@ function exerciseForm(x, onSaved) {
           if (val === 'p') muscles.push(id);
           if (val === 's') secondary.push(id);
         }
-        const row = {
-          muscle_group: el.group.value,
-          unit: el.unit.value,
-          muscles,
-          secondary,
-          region: el.region.value.trim() || null,
-          active: el.active.checked,
-        };
+        const row = { muscle_group: el.group.value, unit: el.unit.value, muscles, secondary, region: el.region.value.trim() || null, active: el.active.checked };
         save.disabled = true;
         try {
           const f0 = el.photo0.files[0];
@@ -587,33 +1309,32 @@ function exerciseForm(x, onSaved) {
       },
     },
     h('h2', {}, isNew ? 'Novo exercício' : v.name),
-    isNew ? null : h('p', { class: 'muted small' }, `Fonte ${v.source} · alterado em ${new Date(v.updated_at).toLocaleString('pt-BR')} · o nome não muda (é o que fica salvo nos treinos das pessoas)`),
+    isNew ? null : h('p', { class: 'muted small', style: 'margin-top:4px' }, `Fonte ${v.source} · alterado em ${when(v.updated_at)} · o nome não muda (é o que fica salvo nos treinos das pessoas)`),
     h(
       'div',
-      { class: 'grid' },
+      { class: 'fgrid', style: 'margin-top:16px' },
       h('label', { class: 'wide' }, 'Nome', el.name),
       h('label', {}, 'Grupo', el.group),
       h('label', {}, 'A série mede', el.unit),
       h('label', { class: 'wide' }, 'Região (para sugerir trocas parecidas)', el.region, h('datalist', { id: 'regions-list' }, regions.map((r) => h('option', { value: r })))),
     ),
     h('h3', {}, 'Músculos (mapa de recuperação)'),
-    h('table', { class: 'muscles' }, h('thead', {}, h('tr', {}, h('th', {}, 'Músculo'), h('th', {}, 'Não'), h('th', {}, 'Principal'), h('th', {}, 'Secundário'))), h('tbody', {}, muscleRows)),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'muscles' }, h('thead', {}, h('tr', {}, h('th', {}, 'Músculo'), h('th', {}, 'Não'), h('th', {}, 'Principal'), h('th', {}, 'Secundário'))), h('tbody', {}, muscleRows))),
     h('h3', {}, 'Fotos'),
     preview,
-    h('div', { class: 'grid', style: 'margin-top:10px' }, h('label', {}, 'Nova foto inicial', el.photo0), h('label', {}, 'Nova foto final (opcional)', el.photo1)),
-    v.photo_count ? h('label', { class: 'check', style: 'margin-top:8px' }, el.noPhoto, 'Tirar as fotos deste exercício') : null,
-    h('label', { class: 'check', style: 'margin-top:12px' }, el.active, 'Ativo (aparece na lista do app)'),
-    h('p', { class: 'muted small' }, 'Nada é apagado: desativado some da lista, mas os treinos antigos continuam com o nome e os músculos.'),
+    h('div', { class: 'fgrid', style: 'margin-top:12px' }, h('label', {}, 'Nova foto inicial', el.photo0), h('label', {}, 'Nova foto final (opcional)', el.photo1)),
+    v.photo_count ? h('label', { class: 'check', style: 'margin-top:10px' }, el.noPhoto, 'Tirar as fotos deste exercício') : null,
+    h('div', { style: 'margin-top:14px' }, h('label', { class: 'check' }, el.active, 'Ativo (aparece na lista do app)')),
+    h('p', { class: 'muted small', style: 'margin-top:8px' }, 'Nada é apagado: desativado some da lista, mas os treinos antigos continuam com o nome e os músculos.'),
     box,
     h('div', { class: 'actions' }, save),
   );
-  return form;
 }
 
 // ---------- não encontrados ----------
 
+let missOrder = 'd7';
 async function viewMisses(body) {
-  body.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
   const since = new Date(Date.now() - 30 * 86400e3).toISOString().slice(0, 10);
   const week = new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10);
   const [{ data: misses, error: e1 }, { data: ignored, error: e2 }] = await Promise.all([
@@ -621,7 +1342,7 @@ async function viewMisses(body) {
     sb.from('food_miss_ignored').select('name'),
   ]);
   if (e1 || e2) throw e1 || e2;
-  if (!state.foods) state.foods = await loadAll('foods', FOOD_COLS, 'id');
+  if (!cache.foods) cache.foods = await loadAll('foods', FOOD_COLS, 'id');
   const skip = new Set(ignored.map((x) => x.name));
   const agg = new Map();
   for (const m of misses) {
@@ -632,54 +1353,55 @@ async function viewMisses(body) {
     a[m.source] += m.hits;
     agg.set(m.name, a);
   }
-  let order = 'd7';
+  const done = () => {
+    cache.overview = null;
+  };
   const table = h('div');
   const render = () => {
-    const rows = [...agg.values()].filter((a) => a[order] > 0).sort((a, b) => b[order] - a[order] || b.d30 - a.d30).slice(0, 200);
-    if (!rows.length) return table.replaceChildren(h('p', { class: 'muted' }, 'Nada por aqui ainda. Quando alguém buscar um alimento que não existe, o nome aparece nesta lista (sem dizer quem buscou).'));
+    const rows = [...agg.values()].filter((a) => a[missOrder] > 0).sort((a, b) => b[missOrder] - a[missOrder] || b.d30 - a.d30).slice(0, 200);
+    if (!rows.length) return table.replaceChildren(empty('Nada por aqui ainda', 'Quando alguém buscar um alimento que não existe, o nome aparece nesta lista (sem dizer quem buscou).'));
     table.replaceChildren(
       h(
-        'table',
-        {},
-        h('thead', {}, h('tr', {}, h('th', {}, 'Nome buscado'), h('th', { class: 'num' }, '7 dias'), h('th', { class: 'num' }, '30 dias'), h('th', {}, 'Onde'), h('th', {}, ''))),
+        'div',
+        { class: 'table-wrap' },
         h(
-          'tbody',
+          'table',
           {},
-          rows.map((a) => {
-            const cell = h('td', {});
-            const actions = h(
-              'div',
-              { class: 'row' },
-              h('button', { onclick: () => goTo('alimentos', () => openFood?.({ name: a.name.charAt(0).toUpperCase() + a.name.slice(1) })) }, 'Criar alimento'),
-              h('button', { onclick: () => cell.append(aliasPicker(a.name, () => { agg.delete(a.name); render(); })) }, 'Virar apelido'),
-              h('button', {
-                class: 'danger',
-                onclick: async () => {
-                  const { error } = await sb.from('food_miss_ignored').insert({ name: a.name });
-                  if (error && error.code !== '23505') return alert(errText(error));
-                  agg.delete(a.name);
-                  render();
-                },
-              }, 'Ignorar'),
-            );
-            cell.append(actions);
-            const where = [a.busca ? `busca ${a.busca}` : '', a.ia ? `IA ${a.ia}` : ''].filter(Boolean).join(' · ');
-            return h('tr', {}, h('td', {}, a.name), h('td', { class: 'num' }, a.d7), h('td', { class: 'num' }, a.d30), h('td', { class: 'small muted' }, where), cell);
-          }),
+          h('thead', {}, h('tr', {}, h('th', {}, 'Nome buscado'), h('th', { class: 'num' }, '7 dias'), h('th', { class: 'num' }, '30 dias'), h('th', {}, 'Onde'), h('th', {}, ''))),
+          h(
+            'tbody',
+            {},
+            rows.map((a) => {
+              const cell = h('td', {});
+              cell.append(
+                h(
+                  'div',
+                  { class: 'row', style: 'gap:6px' },
+                  h('button', { class: 'btn small dark', onclick: () => openNewFood({ name: a.name.charAt(0).toUpperCase() + a.name.slice(1) }) }, 'Criar alimento'),
+                  h('button', { class: 'btn small', onclick: () => cell.append(aliasPicker(a.name, () => { agg.delete(a.name); done(); render(); toast('Apelido adicionado'); })) }, 'Virar apelido'),
+                  h('button', {
+                    class: 'btn small ghost',
+                    onclick: async () => {
+                      const { error } = await sb.from('food_miss_ignored').insert({ name: a.name });
+                      if (error && error.code !== '23505') return toast(errText(error), true);
+                      agg.delete(a.name);
+                      done();
+                      render();
+                    },
+                  }, 'Ignorar'),
+                ),
+              );
+              const where = [a.busca ? `busca ${a.busca}` : '', a.ia ? `IA ${a.ia}` : ''].filter(Boolean).join(' · ');
+              return h('tr', {}, h('td', {}, h('b', {}, a.name)), h('td', { class: 'num' }, a.d7), h('td', { class: 'num' }, a.d30), h('td', { class: 'small muted' }, where), cell);
+            }),
+          ),
         ),
       ),
     );
   };
-  const sel = h('select', { 'aria-label': 'Período', onchange: (e) => { order = e.target.value; render(); } }, h('option', { value: 'd7' }, 'Mais buscados em 7 dias'), h('option', { value: 'd30' }, 'Mais buscados em 30 dias'));
   body.replaceChildren(
-    h(
-      'div',
-      { class: 'card' },
-      h('h2', {}, 'Alimentos que as pessoas procuraram e não acharam'),
-      h('p', { class: 'muted small' }, 'Só o nome digitado e quantas vezes, por dia. Não guarda quem buscou. "IA" = item que a IA reconheceu mas não achou no banco.'),
-      h('div', { class: 'toolbar' }, sel),
-      table,
-    ),
+    h('div', { class: 'row' }, seg([['d7', 'Mais buscados em 7 dias'], ['d30', 'Em 30 dias']], missOrder, (v) => { missOrder = v; renderShell(); }, 'Período')),
+    h('section', { class: 'card' }, h('p', { class: 'muted small', style: 'margin-bottom:10px' }, 'Só o nome digitado e quantas vezes, por dia. Não guarda quem buscou. "IA" = item que a IA reconheceu mas não achou no banco.'), table),
   );
   render();
 }
@@ -687,11 +1409,12 @@ async function viewMisses(body) {
 /** Escolhe o alimento que vai ganhar o nome buscado como apelido. */
 function aliasPicker(alias, onDone) {
   const box = msgBox();
-  const input = h('input', { type: 'search', placeholder: 'Buscar o alimento certo', value: alias });
+  const { input, el } = searchBox('Buscar o alimento certo');
+  input.value = alias;
   const list = h('ul', { class: 'list' });
   const render = () => {
     const terms = norm(input.value).split(/\s+/).filter(Boolean);
-    const rows = terms.length ? state.foods.filter((f) => f.active && matches(terms, f.name, (f.aliases ?? []).join(' '))).slice(0, 30) : [];
+    const rows = terms.length ? cache.foods.filter((f) => f.active && matches(terms, f.name, (f.aliases ?? []).join(' '))).slice(0, 30) : [];
     list.replaceChildren(
       ...rows.map((f) =>
         h(
@@ -704,8 +1427,8 @@ function aliasPicker(alias, onDone) {
                 const aliases = [...new Set([...(f.aliases ?? []), alias])];
                 const { data, error } = await sb.from('foods').update({ aliases }).eq('id', f.id).select(FOOD_COLS).single();
                 if (error) return say(box, errText(error));
-                const i = state.foods.findIndex((x) => x.id === f.id);
-                state.foods[i] = data;
+                const i = cache.foods.findIndex((x) => x.id === f.id);
+                cache.foods[i] = data;
                 // Já resolvido: sai da lista de não encontrados.
                 await sb.from('food_miss_ignored').insert({ name: alias });
                 onDone();
@@ -721,7 +1444,7 @@ function aliasPicker(alias, onDone) {
   input.addEventListener('input', render);
   render();
   setTimeout(() => input.focus(), 0);
-  return h('div', { class: 'picker' }, input, list, box);
+  return h('div', { class: 'picker' }, el, list, box);
 }
 
 route();

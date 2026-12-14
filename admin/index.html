@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Painel do catálogo · UniHealth</title>
+<meta name="theme-color" content="#e6e6e4">
+<title>Painel · UniHealth</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
-<link rel="stylesheet" href="admin.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,600..800&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="admin.css?v=2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="admin.js" defer></script>
+<script src="admin.js?v=2" defer></script>
 </head>
 <body>
-<header class="top">
-  <div class="brand"><img src="/assets/favicon.png" alt="" width="22" height="22"><strong>UniHealth</strong><span>Painel do catálogo</span></div>
-  <div class="who"><span id="who"></span><button id="sair" class="link" hidden>Sair</button></div>
-</header>
-<main id="app"><p class="muted center">Carregando…</p></main>
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="app" class="shell-loading"><p class="muted">Carregando…</p></div>
 <noscript><p class="center">O painel precisa de JavaScript.</p></noscript>
 </body>
 </html>
