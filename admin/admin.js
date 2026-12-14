@@ -640,7 +640,7 @@ async function viewOverview(body, o) {
   rpc('admin_partners')
     .then((list) => {
       const top = [...list].filter((p) => p.active).sort((a, b) => b.signups - a.signups || b.visits_30d - a.visits_30d).slice(0, 3);
-      partnersNote.textContent = list.length ? `${num(list.reduce((a, p) => a + p.signups, 0))} conta(s) vieram por parceiros` : 'Crie códigos para nutricionistas, personais e academias';
+      partnersNote.textContent = list.length ? `${num(list.reduce((a, p) => a + p.signups, 0))} conta(s) e ${num(list.reduce((a, p) => a + (p.ever_paid ?? 0), 0))} assinante(s) vieram por parceiros` : 'Crie códigos para nutricionistas, personais e academias';
       partnersRow.replaceChildren(...top.map(partnerCard), h('button', { class: 'add-tile', onclick: () => { partnerOpen = 'novo'; location.hash = '/parceiros'; } }, icon('plus'), 'Novo parceiro'));
     })
     .catch(() => partnersRow.replaceChildren(h('p', { class: 'muted small' }, 'Não deu para carregar os parceiros.')));
@@ -1083,7 +1083,7 @@ function partnerCard(p) {
     { class: `shortcut${p.active ? '' : ' off'}`, onclick: () => { partnerOpen = p.id; if (currentView() === 'parceiros') renderShell(); else location.hash = '/parceiros'; } },
     h('div', { class: 'row1' }, h('h2', {}, p.name), p.active ? null : h('span', { class: 'tag grey' }, 'pausado')),
     h('span', { class: 'dot' }, `${num(p.signups)} conta(s) · ${num(p.active_7d)} ativa(s) na semana`),
-    h('span', { class: 'desc' }, `${PARTNER_KINDS[p.kind] ?? p.kind} · código ${p.code} · ${num(p.visits_30d)} visitas em 30 dias`),
+    h('span', { class: 'desc' }, `${PARTNER_KINDS[p.kind] ?? p.kind} · código ${p.code} · ${num(p.ever_paid ?? 0)} assinante(s) · ${num(p.visits_30d)} visitas em 30 dias`),
   );
 }
 
@@ -1099,7 +1099,7 @@ async function viewPartners(body) {
       { class: 'grid g4' },
       h('section', { class: 'card dark-card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(list.filter((p) => p.active).length)), h('span', { class: 'l', style: 'color:#b5b5b3' }, 'parceiros ativos'))),
       h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('signups'))), h('span', { class: 'l' }, 'contas criadas com código'))),
-      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('qualified'))), h('span', { class: 'l' }, 'já usaram o app 3 dias'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('ever_paid'))), h('span', { class: 'l' }, `assinaram (Plus ${num(sum('ever_plus'))} · Pro ${num(sum('ever_pro'))})`))),
       h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('visits_30d'))), h('span', { class: 'l' }, 'visitas no link (30 dias)'))),
     ),
     h('div', { class: 'top', style: 'padding:0' }, h('h2', { style: 'margin-right:auto' }, list.length ? 'Quem traz mais gente' : 'Nenhum parceiro ainda'), h('span', { class: 'muted small' }, 'Ordem: contas criadas com o código')),
@@ -1154,7 +1154,7 @@ async function viewPartner(body, id) {
         'section',
         { class: 'card glass' },
         h('div', { class: 'card-head' }, h('h2', {}, 'Por semana'), h('span', { class: 'icon' }, icon('chart'))),
-        h('div', { class: 'legend' }, h('span', { style: '--c:#151515' }, 'Contas criadas'), h('span', { style: '--c:#a9a9a7' }, 'Visitas no link')),
+        h('div', { class: 'legend' }, h('span', { style: '--c:#151515' }, 'Contas criadas'), h('span', { style: '--c:#a9a9a7' }, 'Visitas no link'), h('span', { style: '--c:#6b6b69' }, 'Assinaturas')),
         lineChart({
           days: weeks.map((w) => w.d),
           xLabel: dayLabel,
@@ -1163,6 +1163,7 @@ async function viewPartner(body, id) {
           series: [
             { values: weeks.map((w) => w.signups), color: '#151515', width: 2.6, fill: 'rgba(21,21,21,.05)' },
             { values: weeks.map((w) => w.visits), color: '#a9a9a7', width: 2 },
+            { values: weeks.map((w) => w.subs ?? 0), color: '#6b6b69', width: 2 },
           ],
         }),
       ),
@@ -1195,7 +1196,8 @@ async function viewPartner(body, id) {
             ['Usaram o app em 3 dias', Number(p.qualified)],
             ['Usaram nos últimos 30 dias', Number(p.active_30d)],
             ['Usaram nos últimos 7 dias', Number(p.active_7d)],
-            ['Assinam Plus ou Pro', Number(p.paying)],
+            ['Assinaram Plus ou Pro', Number(p.ever_paid ?? 0)],
+            ['Assinam agora', Number(p.paying)],
           ],
           Math.max(1, Number(p.visits), Number(p.signups)),
         ),
@@ -1204,7 +1206,14 @@ async function viewPartner(body, id) {
       h(
         'section',
         { class: 'card' },
-        h('div', { class: 'card-head' }, h('h2', {}, 'Aparelho de quem visitou')),
+        h('div', { class: 'card-head' }, h('h2', {}, 'Assinaturas'), h('span', { class: 'muted small' }, p.signups ? `${Math.round(((p.ever_paid ?? 0) / p.signups) * 100)}% das contas assinaram` : '')),
+        h(
+          'div',
+          { class: 'table-wrap' },
+          h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { class: 'num' }, 'Já assinaram'), h('th', { class: 'num' }, 'Assinam agora'))), h('tbody', {}, h('tr', {}, h('td', {}, 'Plus'), h('td', { class: 'num' }, num(p.ever_plus ?? 0)), h('td', { class: 'num' }, num(p.paying_plus ?? 0))), h('tr', {}, h('td', {}, 'Pro'), h('td', { class: 'num' }, num(p.ever_pro ?? 0)), h('td', { class: 'num' }, num(p.paying_pro ?? 0))))),
+        ),
+        h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'Conta só compra de verdade (Plus grátis por indicação ou fundador não entra). Quem trocou de Plus para Pro aparece nos dois.'),
+        h('h3', {}, 'Aparelho de quem visitou'),
         hbars(Object.entries(p.platforms ?? {}).map(([k, v]) => [PLATFORM_NAMES[k] ?? k, v]).sort((a, b) => b[1] - a[1])),
         p.notes ? [h('h3', {}, 'Anotações'), h('p', { class: 'small', style: 'white-space:pre-wrap' }, p.notes)] : null,
       ),
@@ -1220,7 +1229,7 @@ async function viewPartner(body, id) {
             h(
               'table',
               {},
-              h('thead', {}, h('tr', {}, h('th', {}, 'Entrou em'), h('th', {}, 'Perfil social'), h('th', {}, 'Aparelho'), h('th', {}, 'Plano agora'), h('th', { class: 'num' }, 'Dias de uso'), h('th', {}, 'Último uso'), h('th', {}, 'Ganhou o Plus?'))),
+              h('thead', {}, h('tr', {}, h('th', {}, 'Entrou em'), h('th', {}, 'Perfil social'), h('th', {}, 'Aparelho'), h('th', {}, 'Plano agora'), h('th', {}, 'Assinou'), h('th', { class: 'num' }, 'Dias de uso'), h('th', {}, 'Último uso'), h('th', {}, 'Ganhou o Plus?'))),
               h(
                 'tbody',
                 {},
@@ -1232,6 +1241,7 @@ async function viewPartner(body, id) {
                     h('td', {}, x.username ? `@${x.username}` : h('span', { class: 'muted' }, '—')),
                     h('td', {}, PLATFORM_NAMES[x.platform] ?? '—'),
                     h('td', {}, PLAN_NAMES[x.plan] ?? x.plan, x.paying ? h('span', { class: 'tag' }, 'assinante') : null),
+                    h('td', {}, (x.subscribed ?? []).length ? x.subscribed.map((sb2) => `${PLAN_NAMES[sb2.plan] ?? sb2.plan} em ${new Date(sb2.since).toLocaleDateString('pt-BR')}`).join(', ') : h('span', { class: 'muted' }, '—')),
                     h('td', { class: 'num' }, num(x.days_used)),
                     h('td', {}, x.last_day ? new Date(`${x.last_day}T12:00:00`).toLocaleDateString('pt-BR') : '—'),
                     h('td', {}, x.qualified_at ? (x.platform === 'ios' ? 'Valeu (iPhone, sem Plus)' : 'Sim') : h('span', { class: 'muted' }, 'Ainda não')),
