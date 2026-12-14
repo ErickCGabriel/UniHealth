@@ -313,6 +313,14 @@ table.muscles td:first-child, table.muscles th:first-child { text-align: left; }
 .picker { margin-top: 10px; display: grid; gap: 8px; }
 .picker .list { max-height: 240px; min-height: 0; box-shadow: none; background: var(--soft); }
 
+/* parceiros */
+.shortcut.off { opacity: 0.55; }
+.code-big { font: 800 38px/1.05 var(--display); letter-spacing: 0.06em; margin: 6px 0 0; color: #fff; word-break: break-all; }
+.qr-wrap { display: grid; place-items: center; background: var(--soft); border-radius: var(--r-lg); padding: 14px; }
+.qr-svg { display: block; border-radius: 10px; }
+.linkbox { font: 500 12.5px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; background: var(--soft); padding: 9px 12px; border-radius: var(--r-md); word-break: break-all; margin: 12px 0; }
+.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+
 /* mensagens */
 .msg:empty { display: none; }
 .msg { padding: 10px 14px; border-radius: var(--r-md); font-size: 14px; margin-top: 12px; }

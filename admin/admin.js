@@ -70,6 +70,7 @@ const ICONS = {
   image: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 };
 const icon = (name, size = 20) =>
   s('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, s('path', { d: ICONS[name] }));
@@ -162,7 +163,7 @@ function smooth(points, top, base) {
   return d;
 }
 
-function lineChart({ days, series, label, height = 190, xLabel = weekLetter, width = 330 }) {
+function lineChart({ days, series, label, height = 190, xLabel = weekLetter, width = 330, every }) {
   const W = width;
   const H = height;
   const top = 34;
@@ -194,7 +195,7 @@ function lineChart({ days, series, label, height = 190, xLabel = weekLetter, wid
       s('g', { class: 'tip' }, s('rect', { x: x - w / 2, y: y - 30, width: w, height: 20, rx: 6, fill: '#151515' }), s('text', { x, y: y - 16, 'text-anchor': 'middle' }, text)),
     );
   }
-  const step = n > 16 ? Math.ceil(n / 10) : 1;
+  const step = every ?? (n > 16 ? Math.ceil(n / 10) : 1);
   days.forEach((d, i) => {
     if (i % step && i !== n - 1) return;
     const last = i === n - 1;
@@ -438,6 +439,7 @@ const cache = { overview: null, foods: null, exercises: null };
 const VIEWS = {
   inicio: { label: 'Visão geral', icon: 'home', title: () => `Olá, ${me.name || 'admin'}!`, sub: () => 'Como o UniHealth está hoje', render: viewOverview },
   pessoas: { label: 'Pessoas e planos', icon: 'users', sub: () => 'Contas, aparelhos, limites e configurações', render: viewPeople },
+  parceiros: { label: 'Parceiros', icon: 'link', sub: () => 'Nutricionistas, personais e academias que indicam o app', render: viewPartners },
   ia: { label: 'Uso de IA', icon: 'ai', sub: () => 'Chamadas e custo por dia', render: viewAI },
   feedback: { label: 'Feedback', icon: 'message', badge: (o) => o?.pending.feedback, sub: () => 'O que as pessoas mandaram pelo app', render: viewFeedback },
   erros: { label: 'Erros', icon: 'bug', badge: (o) => o?.pending.errors_7d, sub: () => 'Erros enviados pelo app, agrupados pela mensagem', render: viewErrors },
@@ -452,6 +454,7 @@ const currentView = () => {
   return VIEWS[id] ? id : 'inicio';
 };
 const go = (id) => {
+  if (id === 'parceiros') partnerOpen = null;
   if (currentView() === id) renderShell();
   else location.hash = `/${id}`;
 };
@@ -534,6 +537,8 @@ async function viewOverview(body, o) {
   ];
   const clear = pend.filter((p) => !p[2]).length;
   const withPhoto = o.catalog.exercises ? (o.catalog.exercises - o.catalog.no_photo) / o.catalog.exercises : 0;
+  const partnersRow = h('div', { class: 'grid g4' }, h('div', { class: 'skeleton', style: 'min-height:120px' }));
+  const partnersNote = h('span', { class: 'muted small' });
 
   body.replaceChildren(
     h(
@@ -620,6 +625,8 @@ async function viewOverview(body, o) {
         h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: () => go('site') }, 'Ver origem das visitas', icon('arrow', 16))),
       ),
     ),
+    h('div', { class: 'top', style: 'padding:0' }, h('h2', { style: 'margin-right:auto' }, 'Parceiros'), partnersNote, h('button', { class: 'btn small', onclick: () => go('parceiros') }, 'Ver todos', icon('arrow', 14))),
+    partnersRow,
     h('div', { class: 'top', style: 'padding:0' }, h('h2', { style: 'margin-right:auto' }, 'Catálogo'), h('span', { class: 'muted small' }, `${num(o.catalog.edited_30d)} edições pelo painel em 30 dias`)),
     h(
       'div',
@@ -630,6 +637,13 @@ async function viewOverview(body, o) {
       h('button', { class: 'add-tile', onclick: () => openNewFood() }, icon('plus'), 'Novo alimento'),
     ),
   );
+  rpc('admin_partners')
+    .then((list) => {
+      const top = [...list].filter((p) => p.active).sort((a, b) => b.signups - a.signups || b.visits_30d - a.visits_30d).slice(0, 3);
+      partnersNote.textContent = list.length ? `${num(list.reduce((a, p) => a + p.signups, 0))} conta(s) vieram por parceiros` : 'Crie códigos para nutricionistas, personais e academias';
+      partnersRow.replaceChildren(...top.map(partnerCard), h('button', { class: 'add-tile', onclick: () => { partnerOpen = 'novo'; location.hash = '/parceiros'; } }, icon('plus'), 'Novo parceiro'));
+    })
+    .catch(() => partnersRow.replaceChildren(h('p', { class: 'muted small' }, 'Não deu para carregar os parceiros.')));
 }
 
 // ---------- pessoas e planos ----------
@@ -994,6 +1008,292 @@ async function viewSite(body) {
         ? h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Origem'), h('th', {}, 'Campanha'), h('th', { class: 'num' }, 'Eventos'), h('th', { class: 'num' }, 'Cliques na loja'))), h('tbody', {}, d.sources.map((r) => h('tr', {}, h('td', {}, r.source), h('td', { class: 'muted' }, r.campaign || '—'), h('td', { class: 'num' }, num(r.n)), h('td', { class: 'num' }, num(r.store)))))))
         : empty('Sem visitas no período'),
     ),
+  );
+}
+
+// ---------- parceiros ----------
+// Nutricionistas, personais, academias... com código próprio. O código entra no mesmo campo da
+// indicação de amigo do app; quem usa ganha dias de Plus (no Android) depois de alguns dias de uso.
+
+const PARTNER_KINDS = { nutricionista: 'Nutricionista', personal: 'Personal / instrutor', academia: 'Academia', clinica: 'Clínica / consultório', influenciador: 'Influenciador', outro: 'Outro' };
+const PLATFORM_NAMES = { ios: 'iPhone', android: 'Android', outro: 'Computador / outro' };
+const partnerLink = (code) => `https://unihealthapp.com.br/convite?p=${encodeURIComponent(code)}`;
+const partnerMessage = (p) =>
+  `Uso e recomendo o UniHealth para treino, alimentação e sono. Baixe grátis e, ao criar sua conta, use o código ${p.code} (em Perfil, Indicar): ${partnerLink(p.code)}`;
+/** Sugestão de código a partir do nome: só letras e números, 6 a 10. */
+const suggestCode = (name) => {
+  const base = norm(name).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  return base.length >= 6 ? base : (base + 'UNIH2026').slice(0, Math.max(6, base.length));
+};
+async function copyText(text, done) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(done);
+  } catch {
+    window.prompt('Copie o texto:', text);
+  }
+}
+
+/** QR code em SVG (toqr devolve a matriz n×n de 0/1). */
+function qrSvg(text, size = 220) {
+  const m = window.toQR(text);
+  const n = Math.round(Math.sqrt(m.length));
+  const q = 4;
+  let d = '';
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (!m[y * n + x]) continue;
+      let run = 1;
+      while (x + run < n && m[y * n + x + run]) run++;
+      d += `M${x + q} ${y + q}h${run}v1h-${run}z`;
+      x += run - 1;
+    }
+  }
+  return s('svg', { class: 'qr-svg', width: size, height: size, viewBox: `0 0 ${n + 2 * q} ${n + 2 * q}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': `QR code para ${text}` }, s('rect', { width: n + 2 * q, height: n + 2 * q, fill: '#fff' }), s('path', { d, fill: '#151515' }));
+}
+/** Baixa o QR em PNG grande (para imprimir). */
+function downloadQr(text, file) {
+  const m = window.toQR(text);
+  const n = Math.round(Math.sqrt(m.length));
+  const q = 4;
+  const px = 24;
+  const c = document.createElement('canvas');
+  c.width = c.height = (n + 2 * q) * px;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#151515';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y * n + x]) g.fillRect((x + q) * px, (y + q) * px, px, px);
+  c.toBlob((blob) => {
+    const a = h('a', { href: URL.createObjectURL(blob), download: file });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 1000);
+  }, 'image/png');
+}
+
+let partnerOpen = null; // null = lista; 'novo' = formulário; número = detalhe
+
+function partnerCard(p) {
+  return h(
+    'button',
+    { class: `shortcut${p.active ? '' : ' off'}`, onclick: () => { partnerOpen = p.id; if (currentView() === 'parceiros') renderShell(); else location.hash = '/parceiros'; } },
+    h('div', { class: 'row1' }, h('h2', {}, p.name), p.active ? null : h('span', { class: 'tag grey' }, 'pausado')),
+    h('span', { class: 'dot' }, `${num(p.signups)} conta(s) · ${num(p.active_7d)} ativa(s) na semana`),
+    h('span', { class: 'desc' }, `${PARTNER_KINDS[p.kind] ?? p.kind} · código ${p.code} · ${num(p.visits_30d)} visitas em 30 dias`),
+  );
+}
+
+async function viewPartners(body) {
+  if (partnerOpen === 'novo') return body.replaceChildren(h('div', { class: 'grid g2-1' }, h('section', { class: 'card' }, partnerForm(null)), partnerHelp()));
+  if (partnerOpen !== null) return viewPartner(body, partnerOpen);
+  const list = await rpc('admin_partners');
+  const sum = (k) => list.reduce((a, p) => a + Number(p[k] || 0), 0);
+  const ranked = [...list].sort((a, b) => b.active - a.active || b.signups - a.signups || b.visits - a.visits);
+  body.replaceChildren(
+    h(
+      'div',
+      { class: 'grid g4' },
+      h('section', { class: 'card dark-card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(list.filter((p) => p.active).length)), h('span', { class: 'l', style: 'color:#b5b5b3' }, 'parceiros ativos'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('signups'))), h('span', { class: 'l' }, 'contas criadas com código'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('qualified'))), h('span', { class: 'l' }, 'já usaram o app 3 dias'))),
+      h('section', { class: 'card' }, h('div', { class: 'stat' }, h('span', { class: 'n' }, num(sum('visits_30d'))), h('span', { class: 'l' }, 'visitas no link (30 dias)'))),
+    ),
+    h('div', { class: 'top', style: 'padding:0' }, h('h2', { style: 'margin-right:auto' }, list.length ? 'Quem traz mais gente' : 'Nenhum parceiro ainda'), h('span', { class: 'muted small' }, 'Ordem: contas criadas com o código')),
+    h('div', { class: 'grid g4' }, ranked.map(partnerCard), h('button', { class: 'add-tile', onclick: () => { partnerOpen = 'novo'; renderShell(); } }, icon('plus'), 'Novo parceiro')),
+    ...(list.length ? [] : [partnerHelp()]),
+  );
+}
+
+function partnerHelp() {
+  return h(
+    'section',
+    { class: 'card' },
+    h('div', { class: 'card-head' }, h('h2', {}, 'Como funciona')),
+    h(
+      'ol',
+      { class: 'steps' },
+      h('li', {}, 'Cadastre o parceiro com um código fácil de falar, como ', h('b', {}, 'NUTRIANA'), '.'),
+      h('li', {}, 'Mande para ele o link e o QR code. O link abre o app já com o código; quem não tem o app vê o código e os botões das lojas.'),
+      h('li', {}, 'A pessoa usa o código em Perfil, Indicar, nos primeiros 7 dias depois de criar a conta. Funciona também na versão que já está nas lojas.'),
+      h('li', {}, 'Depois de usar o app em 3 dias diferentes, ela ganha 7 dias de Plus no Android. No iPhone não há Plus por indicação (regra da Apple), mas a conta conta para o parceiro do mesmo jeito.'),
+    ),
+    h('p', { class: 'muted small' }, 'Só conta quem cria conta. O parceiro não vê nada: os números ficam só aqui.'),
+  );
+}
+
+async function viewPartner(body, id) {
+  const p = await rpc('admin_partner', { p_id: id });
+  const link = partnerLink(p.code);
+  const weeks = p.weeks ?? [];
+  const back = h('button', { class: 'btn ghost', onclick: () => { partnerOpen = null; renderShell(); } }, '← Todos os parceiros');
+  const locked = p.signups > 0 || p.visits > 0;
+  body.replaceChildren(
+    h('div', { class: 'row' }, back),
+    h(
+      'div',
+      { class: 'grid g3' },
+      h(
+        'section',
+        { class: 'card dark-card' },
+        h('div', { class: 'card-head' }, h('h2', {}, p.name), h('span', { class: 'tag', style: 'background:#fff;color:#151515' }, PARTNER_KINDS[p.kind] ?? p.kind), p.active ? null : h('span', { class: 'tag grey' }, 'pausado')),
+        h('p', { class: 'code-big' }, p.code),
+        h('p', { class: 'small', style: 'color:#b5b5b3;margin:4px 0 18px' }, `Desde ${new Date(p.created_at).toLocaleDateString('pt-BR')}`),
+        h(
+          'div',
+          { class: 'tiles' },
+          h('div', { class: 'tile' }, icon('globe', 18), h('span', { class: 'n' }, num(p.visits)), h('span', { class: 'l' }, 'visitas no link')),
+          h('div', { class: 'tile' }, icon('users', 18), h('span', { class: 'n' }, num(p.signups)), h('span', { class: 'l' }, 'contas criadas')),
+          h('div', { class: 'tile' }, icon('check', 18), h('span', { class: 'n' }, num(p.active_7d)), h('span', { class: 'l' }, 'ativas na semana')),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'card glass' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Por semana'), h('span', { class: 'icon' }, icon('chart'))),
+        h('div', { class: 'legend' }, h('span', { style: '--c:#151515' }, 'Contas criadas'), h('span', { style: '--c:#a9a9a7' }, 'Visitas no link')),
+        lineChart({
+          days: weeks.map((w) => w.d),
+          xLabel: dayLabel,
+          every: 3,
+          label: `Contas criadas e visitas por semana nas últimas 12 semanas`,
+          series: [
+            { values: weeks.map((w) => w.signups), color: '#151515', width: 2.6, fill: 'rgba(21,21,21,.05)' },
+            { values: weeks.map((w) => w.visits), color: '#a9a9a7', width: 2 },
+          ],
+        }),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Link e QR code')),
+        h('div', { class: 'qr-wrap' }, qrSvg(link, 180)),
+        h('p', { class: 'linkbox' }, link),
+        h(
+          'div',
+          { class: 'row', style: 'gap:8px' },
+          h('button', { class: 'btn dark small', onclick: () => copyText(link, 'Link copiado') }, 'Copiar link'),
+          h('button', { class: 'btn small', onclick: () => downloadQr(link, `QR-UniHealth-${p.code}.png`) }, 'Baixar QR (PNG)'),
+          h('button', { class: 'btn small', onclick: () => copyText(partnerMessage(p), 'Mensagem copiada') }, 'Copiar mensagem pronta'),
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'grid g2-1' },
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Do link até virar cliente')),
+        hbars(
+          [
+            ['Visitaram o link', Number(p.visits)],
+            ['Criaram conta com o código', Number(p.signups)],
+            ['Usaram o app em 3 dias', Number(p.qualified)],
+            ['Usaram nos últimos 30 dias', Number(p.active_30d)],
+            ['Usaram nos últimos 7 dias', Number(p.active_7d)],
+            ['Assinam Plus ou Pro', Number(p.paying)],
+          ],
+          Math.max(1, Number(p.visits), Number(p.signups)),
+        ),
+        h('p', { class: 'muted small', style: 'margin-top:12px' }, 'Quem digitou o código sem passar pelo link não aparece nas visitas, só nas contas.'),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Aparelho de quem visitou')),
+        hbars(Object.entries(p.platforms ?? {}).map(([k, v]) => [PLATFORM_NAMES[k] ?? k, v]).sort((a, b) => b[1] - a[1])),
+        p.notes ? [h('h3', {}, 'Anotações'), h('p', { class: 'small', style: 'white-space:pre-wrap' }, p.notes)] : null,
+      ),
+    ),
+    h(
+      'section',
+      { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'Pessoas que vieram por este parceiro'), h('span', { class: 'muted small' }, `${num(p.people.length)} conta(s)`)),
+      p.people.length
+        ? h(
+            'div',
+            { class: 'table-wrap' },
+            h(
+              'table',
+              {},
+              h('thead', {}, h('tr', {}, h('th', {}, 'Entrou em'), h('th', {}, 'Perfil social'), h('th', {}, 'Aparelho'), h('th', {}, 'Plano agora'), h('th', { class: 'num' }, 'Dias de uso'), h('th', {}, 'Último uso'), h('th', {}, 'Ganhou o Plus?'))),
+              h(
+                'tbody',
+                {},
+                p.people.map((x) =>
+                  h(
+                    'tr',
+                    {},
+                    h('td', {}, new Date(x.joined).toLocaleDateString('pt-BR')),
+                    h('td', {}, x.username ? `@${x.username}` : h('span', { class: 'muted' }, '—')),
+                    h('td', {}, PLATFORM_NAMES[x.platform] ?? '—'),
+                    h('td', {}, PLAN_NAMES[x.plan] ?? x.plan, x.paying ? h('span', { class: 'tag' }, 'assinante') : null),
+                    h('td', { class: 'num' }, num(x.days_used)),
+                    h('td', {}, x.last_day ? new Date(`${x.last_day}T12:00:00`).toLocaleDateString('pt-BR') : '—'),
+                    h('td', {}, x.qualified_at ? (x.platform === 'ios' ? 'Valeu (iPhone, sem Plus)' : 'Sim') : h('span', { class: 'muted' }, 'Ainda não')),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : empty('Ninguém ainda', 'Quando alguém criar a conta com o código, aparece aqui.'),
+    ),
+    h('section', { class: 'card' }, partnerForm(p, locked)),
+  );
+}
+
+function partnerForm(p, locked = false) {
+  const isNew = !p;
+  const el = {
+    name: h('input', { required: true, maxlength: 80, value: p?.name ?? '', placeholder: 'Ex.: Ana Souza Nutrição' }),
+    kind: h('select', {}, Object.entries(PARTNER_KINDS).map(([k, label]) => h('option', { value: k, selected: (p?.kind ?? 'nutricionista') === k }, label))),
+    code: h('input', { required: true, maxlength: 10, value: p?.code ?? '', placeholder: 'NUTRIANA', autocapitalize: 'characters', spellcheck: 'false', readonly: locked, style: 'text-transform:uppercase;letter-spacing:.08em' }),
+    notes: h('textarea', { rows: 3, maxlength: 500, placeholder: 'Contato, combinado, onde ele divulga… (só você vê)' }, p?.notes ?? ''),
+    active: h('input', { type: 'checkbox', checked: p ? p.active : true }),
+  };
+  let codeTouched = !isNew;
+  el.code.addEventListener('input', () => { codeTouched = true; });
+  el.name.addEventListener('input', () => { if (!codeTouched) el.code.value = suggestCode(el.name.value); });
+  const box = msgBox();
+  const save = h('button', { class: 'btn dark', type: 'submit' }, isNew ? 'Criar parceiro' : 'Salvar');
+  return h(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const code = el.code.value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{6,10}$/.test(code)) return say(box, 'O código precisa ter de 6 a 10 letras ou números, sem espaço nem acento.');
+        if (!isNew && p.active && !el.active.checked && !window.confirm(`Pausar ${p.name}? O código para de funcionar para quem ainda não usou. Quem já usou continua contando.`)) return;
+        save.disabled = true;
+        say(box, 'Salvando…', 'ok');
+        try {
+          const r = await rpc('admin_partner_save', { p_id: p?.id ?? null, p_name: el.name.value.trim(), p_kind: el.kind.value, p_code: code, p_notes: el.notes.value, p_active: el.active.checked });
+          toast(isNew ? 'Parceiro criado' : 'Parceiro salvo');
+          partnerOpen = r.id;
+          renderShell();
+        } catch (err) {
+          save.disabled = false;
+          const m = err.message ?? '';
+          say(box, /codigo_em_uso|duplicate|partners_code/.test(m) ? 'Esse código já está em uso. Escolha outro.' : /codigo_fixo/.test(m) ? 'O código já foi usado e não pode mudar.' : errText(err));
+        }
+      },
+    },
+    h('h2', {}, isNew ? 'Novo parceiro' : 'Editar parceiro'),
+    h(
+      'div',
+      { class: 'fgrid', style: 'margin-top:16px' },
+      h('label', { class: 'wide' }, 'Nome (aparece na página do link: "Indicação de …")', el.name),
+      h('label', {}, 'Tipo', el.kind),
+      h('label', {}, locked ? 'Código (já usado, não muda)' : 'Código (6 a 10 letras ou números)', el.code),
+      h('label', { class: 'wide' }, 'Anotações', el.notes),
+    ),
+    h('label', { class: 'row', style: 'gap:8px;margin-top:12px' }, el.active, isNew ? 'Ativo' : 'Ativo (desmarque para pausar o código)'),
+    box,
+    h('div', { class: 'actions' }, isNew ? h('button', { class: 'btn', type: 'button', onclick: () => { partnerOpen = null; renderShell(); } }, 'Cancelar') : null, save),
   );
 }
 

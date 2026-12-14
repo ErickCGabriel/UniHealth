@@ -359,7 +359,7 @@ for (const [id, doc] of Object.entries(legal.docs)) {
 
 // ---------- Convite (link clicável no WhatsApp que abre o app) ----------
 // /convite?g=CODIGO -> entrar no grupo   |   /convite?u=usuario -> adicionar amigo   |   /convite?t=CODIGO -> treino compartilhado
-// /convite?i=CODIGO -> indicação de amigo (1.1)
+// /convite?i=CODIGO -> indicação de amigo (1.1)   |   /convite?p=CODIGO -> código de parceiro (nutricionista, personal...)
 // O WhatsApp não deixa tocar em links "unihealth://", então o app compartilha este endereço
 // e a página abre o app (ou mostra o código e como conseguir o app).
 page({
@@ -394,7 +394,10 @@ page({
   var u = (q.get('u') || '').trim().toLowerCase().replace(/^@/, '');
   var tr = (q.get('t') || '').trim().toUpperCase();
   var ind = (q.get('i') || '').trim().toUpperCase();
+  var par = (q.get('p') || '').trim().toUpperCase();
   var $ = function (id) { return document.getElementById(id); };
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   var path = '';
   if (/^[A-Z0-9]{4,12}$/.test(g)) {
     path = 'social/convite/' + g;
@@ -412,6 +415,30 @@ page({
     $('inv-label').textContent = 'Código do treino';
     $('inv-code').textContent = tr;
     $('inv-hint').textContent = '';
+  } else if (/^[A-Z0-9]{6,10}$/.test(par)) {
+    // Parceiro: o código entra no mesmo lugar da indicação de amigo. A visita é contada (sem cookies,
+    // uma vez por sessão) e a página mostra o nome do parceiro. No iPhone a indicação não dá Plus (regra da Apple).
+    path = 'indicar/' + par;
+    $('inv-kind').textContent = 'Indicação';
+    $('inv-title').textContent = ios ? 'Comece no UniHealth' : 'Ganhe 7 dias de Plus';
+    $('inv-text').textContent = ios
+      ? 'Crie sua conta no UniHealth e use este código de indicação nos primeiros dias.'
+      : 'Crie sua conta no UniHealth com este código e use o app em 3 dias diferentes: você ganha 7 dias de Plus.';
+    $('inv-label').textContent = 'Código de indicação';
+    $('inv-code').textContent = par;
+    $('inv-hint').textContent = ' ou digite o código em Perfil, Indicar';
+    var showName = function (name) { if (typeof name === 'string' && name) $('inv-kind').textContent = 'Indicação de ' + name; };
+    var seen = null;
+    try { seen = sessionStorage.getItem('uh-p-' + par); } catch (e) {}
+    if (seen !== null) showName(seen);
+    else fetch('https://hdscvrkwrqewswkdbyjh.supabase.co/rest/v1/rpc/partner_visit', {
+      method: 'POST', keepalive: true,
+      headers: { apikey: 'sb_publishable_0wr3NWqLTdw-lPA1n9FIlw_wOVLeqxK', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_code: par, p_platform: ios ? 'ios' : /Android/i.test(ua) ? 'android' : 'outro' }),
+    }).then(function (r) { return r.json(); }).then(function (name) {
+      try { sessionStorage.setItem('uh-p-' + par, typeof name === 'string' ? name : ''); } catch (e) {}
+      showName(name);
+    }).catch(function () {});
   } else if (/^[A-Z0-9]{6,10}$/.test(ind)) {
     path = 'indicar/' + ind;
     $('inv-kind').textContent = 'Indicação';
@@ -431,7 +458,6 @@ page({
   }
   if (!path) return;
   $('inv-box').hidden = false;
-  var ua = navigator.userAgent;
   var href = /Android/i.test(ua)
     ? 'intent://' + path + '#Intent;scheme=unihealth;package=com.erickgabriel.unihealth;end'
     : 'unihealth://' + path;
