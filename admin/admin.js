@@ -1016,7 +1016,9 @@ async function viewSite(body) {
 // Nutricionistas, personais, academias... com código próprio. O código entra no mesmo campo da
 // indicação de amigo do app; quem usa ganha dias de Plus (no Android) depois de alguns dias de uso.
 
-const PARTNER_KINDS = { nutricionista: 'Nutricionista', personal: 'Personal / instrutor', academia: 'Academia', clinica: 'Clínica / consultório', influenciador: 'Influenciador', outro: 'Outro' };
+/** Profissionais de saúde: não podem receber comissão por indicação (regra do CFN, aviso do Jurídico de 15/12/2026). Só avisa, não bloqueia. */
+const NO_COMMISSION_KINDS = { nutricionista: 'Nutricionistas', medico: 'Médicos', clinica: 'Clínicas e consultórios' };
+const PARTNER_KINDS = { nutricionista: 'Nutricionista', medico: 'Médico(a)', personal: 'Personal / instrutor', academia: 'Academia', clinica: 'Clínica / consultório', influenciador: 'Influenciador', outro: 'Outro' };
 const PLATFORM_NAMES = { ios: 'iPhone', android: 'Android', outro: 'Computador / outro' };
 const partnerLink = (code) => `https://unihealthapp.com.br/convite?p=${encodeURIComponent(code)}`;
 const partnerMessage = (p) =>
@@ -1355,6 +1357,15 @@ function partnerForm(p, locked = false) {
     pct: h('input', { type: 'number', min: 0, max: 100, step: '0.5', inputmode: 'decimal', value: p ? Number(p.commission_pct) : 0 }),
     months: h('input', { type: 'number', min: 1, max: 120, step: 1, inputmode: 'numeric', value: p?.commission_months ?? '', placeholder: 'vazio = enquanto assinar' }),
   };
+  const kindWarn = h('p', { class: 'msg error', role: 'alert', style: 'margin:12px 0 0' });
+  const checkKind = () => {
+    const who = NO_COMMISSION_KINDS[el.kind.value];
+    kindWarn.hidden = !(who && Number(el.pct.value) > 0);
+    kindWarn.textContent = who ? `${who} não podem receber comissão por indicação. Deixe em 0%.` : '';
+  };
+  el.kind.addEventListener('change', checkKind);
+  el.pct.addEventListener('input', checkKind);
+  checkKind();
   let codeTouched = !isNew;
   el.code.addEventListener('input', () => { codeTouched = true; });
   el.name.addEventListener('input', () => { if (!codeTouched) el.code.value = suggestCode(el.name.value); });
@@ -1371,6 +1382,7 @@ function partnerForm(p, locked = false) {
         const months = el.months.value.trim() === '' ? null : Number(el.months.value);
         if (!(pct >= 0 && pct <= 100)) return say(box, 'A comissão precisa ficar entre 0% e 100%.');
         if (months !== null && !(Number.isInteger(months) && months >= 1 && months <= 120)) return say(box, 'O prazo é em meses inteiros, de 1 a 120 (ou vazio).');
+        if (pct > 0 && NO_COMMISSION_KINDS[el.kind.value] && !window.confirm(`Atenção: ${NO_COMMISSION_KINDS[el.kind.value].toLowerCase()} não podem receber comissão por indicação.\n\nO recomendado é cancelar e deixar em 0%. Salvar com ${String(pct).replace('.', ',')}% mesmo assim?`)) return;
         if (!isNew && (pct !== Number(p.commission_pct) || months !== (p.commission_months ?? null)) && Number(p.commission_total) && !window.confirm('Mudar o % ou o prazo recalcula toda a comissão desse parceiro, inclusive de pagamentos antigos. Continuar?')) return;
         if (!isNew && p.active && !el.active.checked && !window.confirm(`Pausar ${p.name}? O código para de funcionar para quem ainda não usou. Quem já usou continua contando.`)) return;
         save.disabled = true;
@@ -1398,6 +1410,7 @@ function partnerForm(p, locked = false) {
       h('label', {}, 'Prazo da comissão (meses)', el.months),
       h('label', { class: 'wide' }, 'Anotações', el.notes),
     ),
+    kindWarn,
     h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'A comissão é sobre o que você recebe de cada pagamento (preço menos imposto e parte da Apple ou do Google). O prazo conta do primeiro pagamento de cada pessoa. Reembolsos descontam.'),
     h('label', { class: 'row', style: 'gap:8px;margin-top:12px' }, el.active, isNew ? 'Ativo' : 'Ativo (desmarque para pausar o código)'),
     box,
