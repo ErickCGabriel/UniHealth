@@ -296,6 +296,8 @@ function hbars(entries, total) {
 // ---------- entrada: login → duas etapas → permissão → painel ----------
 
 let routing = 0;
+/** Conta que já está na tela. Voltar para a aba não pode redesenhar nada (ver onAuthStateChange). */
+let shownFor = null;
 const me = { email: '', name: '', avatar: '', role: null, perms: {} };
 const isAdmin = () => me.role === 'admin';
 /** O que aparece na tela. Quem garante de verdade é o banco (panel_can). */
@@ -306,6 +308,7 @@ async function route() {
   const { data } = await sb.auth.getSession();
   if (my !== routing) return;
   const session = data.session;
+  shownFor = session?.user.id ?? null;
   if (!session) return viewLogin();
   const meta = session.user.user_metadata ?? {};
   me.email = session.user.email ?? '';
@@ -319,7 +322,7 @@ async function route() {
     if (my !== routing) return;
     if (error) return viewError(errText(error));
     const verified = (f.totp ?? []).filter((x) => x.status === 'verified');
-    return verified.length ? viewChallenge(verified[0]) : viewEnroll(f.all ?? []);
+    return verified.length ? viewChallenge(verified[0]) : viewEnroll(f.all ?? [], session.user.id, my);
   }
   const { data: who, error } = await sb.rpc('panel_me');
   if (my !== routing) return;
@@ -333,11 +336,15 @@ async function route() {
   return renderShell();
 }
 
-sb.auth.onAuthStateChange((event) => {
+sb.auth.onAuthStateChange((event, session) => {
+  // O Supabase repete SIGNED_IN toda vez que a pessoa volta para a aba. Redesenhar ali trocava o QR code
+  // enquanto ela estava no app autenticador, e perdia o que estava sendo editado no painel.
+  if (event === 'SIGNED_IN' && session && session.user.id === shownFor) return;
   // Chamar o Supabase dentro deste aviso pode travar: agenda para logo depois.
   if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'MFA_CHALLENGE_VERIFIED') setTimeout(route, 0);
 });
 async function signOut() {
+  dropPendingMfa();
   await sb.auth.signOut();
   Object.assign(cache, { overview: null, foods: null, exercises: null });
   Object.assign(me, { role: null, perms: {} });
@@ -423,17 +430,53 @@ function viewChallenge(factor) {
   );
 }
 
-async function viewEnroll(allFactors) {
-  // Cadastro que ficou pela metade atrapalha um novo: remove os não confirmados.
-  for (const f of allFactors.filter((x) => x.status === 'unverified')) await sb.auth.mfa.unenroll({ factorId: f.id });
-  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Painel ${new Date().toISOString().slice(0, 16)}` });
-  if (error) return viewError(errText(error));
+// O celular pode recarregar a aba enquanto a pessoa está no app autenticador. O cadastro começado fica
+// guardado só nesta aba, por pouco tempo, para o QR code continuar o mesmo.
+const MFA_KEY = 'painel-mfa-pendente';
+const MFA_TTL = 15 * 60 * 1000;
+function dropPendingMfa() {
+  try {
+    sessionStorage.removeItem(MFA_KEY);
+  } catch {}
+}
+function pendingMfa(userId, factors) {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(MFA_KEY) ?? 'null');
+    if (p && p.user === userId && Date.now() - p.at < MFA_TTL && factors.some((f) => f.id === p.id && f.status === 'unverified')) return p;
+  } catch {}
+  dropPendingMfa();
+  return null;
+}
+
+async function viewEnroll(allFactors, userId, my) {
+  let p = pendingMfa(userId, allFactors);
+  if (!p) {
+    // Cadastro que ficou pela metade atrapalha um novo: remove os não confirmados.
+    for (const f of allFactors.filter((x) => x.status === 'unverified')) await sb.auth.mfa.unenroll({ factorId: f.id });
+    if (my !== routing) return;
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Painel ${new Date().toISOString().slice(0, 16)}` });
+    if (my !== routing) return;
+    if (error) return viewError(errText(error));
+    p = { user: userId, at: Date.now(), id: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri };
+    try {
+      sessionStorage.setItem(MFA_KEY, JSON.stringify(p));
+    } catch {}
+  }
+  const onPhone = matchMedia('(pointer: coarse)').matches;
   authCard(
     h('h1', {}, 'Ative a verificação em duas etapas'),
-    h('p', { class: 'muted small' }, 'Escaneie o QR code com um app autenticador e digite o código que aparecer.'),
-    h('img', { class: 'qr', src: data.totp.qr_code, alt: 'QR code para o app autenticador' }),
-    h('p', { class: 'small muted center' }, 'Sem câmera? Digite esta chave no app: ', h('code', {}, data.totp.secret)),
-    codeForm(async (code) => (await sb.auth.mfa.challengeAndVerify({ factorId: data.id, code })).error, 'Ativar e entrar'),
+    h('p', { class: 'muted small' }, onPhone ? 'Está no celular? Toque em Abrir no app autenticador ou copie a chave. Depois volte aqui e digite o código.' : 'Escaneie o QR code com um app autenticador e digite o código que aparecer.'),
+    onPhone && String(p.uri).startsWith('otpauth://') ? h('a', { class: 'btn full', style: 'text-decoration:none', href: p.uri }, 'Abrir no app autenticador') : null,
+    h('img', { class: 'qr', src: p.qr, alt: 'QR code para o app autenticador' }),
+    h('p', { class: 'small muted center' }, 'Sem câmera? Digite esta chave no app: ', h('code', {}, p.secret)),
+    h('button', { class: 'btn full', type: 'button', onclick: () => copyText(p.secret, 'Chave copiada') }, 'Copiar chave'),
+    h('p', { class: 'small muted' }, 'Já tentou antes? Apague do app autenticador os cadastros antigos do painel e use só o novo.'),
+    codeForm(async (code) => {
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: p.id, code });
+      if (!error) dropPendingMfa();
+      return error;
+    }, 'Ativar e entrar'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => { dropPendingMfa(); route(); } }, 'Gerar outro QR code'),
   );
 }
 
