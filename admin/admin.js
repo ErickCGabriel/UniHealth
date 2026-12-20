@@ -439,7 +439,7 @@ function viewDenied() {
 const cache = { overview: null, foods: null, exercises: null };
 const VIEWS = {
   inicio: { label: 'Visão geral', icon: 'home', title: () => `Olá, ${me.name || 'admin'}!`, sub: () => 'Como o UniHealth está hoje', render: viewOverview },
-  pessoas: { label: 'Pessoas e planos', icon: 'users', sub: () => 'Contas, aparelhos, limites e configurações', render: viewPeople },
+  pessoas: { label: 'Pessoas e planos', icon: 'users', sub: () => 'Procurar contas, cortesias, limites e configurações', render: viewPeople },
   parceiros: { label: 'Parceiros', icon: 'link', sub: () => 'Nutricionistas, personais e academias que indicam o app', render: viewPartners },
   ia: { label: 'Uso de IA', icon: 'ai', sub: () => 'Chamadas e custo por dia', render: viewAI },
   feedback: { label: 'Feedback', icon: 'message', badge: (o) => o?.pending.feedback, sub: () => 'O que as pessoas mandaram pelo app', render: viewFeedback },
@@ -456,6 +456,7 @@ const currentView = () => {
 };
 const go = (id) => {
   if (id === 'parceiros') partnerOpen = null;
+  if (id === 'pessoas') userOpen = null;
   if (currentView() === id) renderShell();
   else location.hash = `/${id}`;
 };
@@ -669,7 +670,226 @@ const SETTING_LABELS = {
 };
 const CONFIG_LABELS = { coach_enabled: ['Resumo semanal do treinador (IA)', 'Liga ou desliga para todo mundo, na hora.'] };
 
+// ---------- procurar pessoa, ficha da conta e cortesias ----------
+
+let userOpen = null; // id da conta aberta
+let userQuery = '';
+const GRANT_REASONS = { cortesia: 'Cortesia', referral_invited: 'Indicação (foi indicada)', referral_inviter: 'Indicação (indicou)', partner_invited: 'Código de parceiro' };
+const PROVIDERS = { email: 'E-mail e senha', google: 'Google', apple: 'Apple' };
+const PLATFORMS = { ios: 'iPhone', android: 'Android', web: 'Web' };
+const STORES = { app_store: 'App Store', play_store: 'Google Play', promotional: 'RevenueCat (promocional)' };
+const PAY_KINDS = { compra: 'Compra', renovacao: 'Renovação', avulsa: 'Avulsa', reembolso: 'Reembolso' };
+const CONSENTS = { alimentacao: 'Alimentação por IA', coach: 'Coach de IA' };
+const USER_ERRORS = {
+  ja_sem_prazo: 'Essa pessoa já tem uma cortesia sem prazo que cobre esse plano.',
+  conta_nao_existe: 'Essa conta não existe mais.',
+  cortesia_nao_existe: 'Essa cortesia já acabou ou foi cancelada.',
+};
+const userErr = (e) => USER_ERRORS[e?.message] ?? errText(e);
+const fullDate = (iso) => (iso ? new Date(String(iso).length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('pt-BR') : '—');
+const untilText = (iso) => (new Date(iso).getFullYear() >= 2099 ? 'sem prazo' : `até ${fullDate(iso)}`);
+const planTag = (plan) => h('span', { class: `tag${plan === 'base' ? ' grey' : ''}` }, PLAN_NAMES[plan] ?? plan);
+const kv = (rows) => h('dl', { class: 'kv' }, rows.filter(Boolean).map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+function openUser(id) {
+  userOpen = id;
+  renderShell();
+  window.scrollTo(0, 0);
+}
+
+function userSearchCard() {
+  const { input, el } = searchBox('E-mail ou usuário');
+  input.value = userQuery;
+  input.autocomplete = 'off';
+  const out = h('div', { 'aria-live': 'polite' });
+  let seq = 0;
+  let timer;
+  const run = async () => {
+    const q = (userQuery = input.value.trim());
+    const mine = ++seq;
+    if (q.replace(/^@/, '').length < 2) return out.replaceChildren();
+    try {
+      const rows = await rpc('admin_user_search', { p_q: q });
+      if (mine !== seq) return;
+      if (!rows.length) return out.replaceChildren(h('p', { class: 'muted small', style: 'margin-top:14px' }, 'Nenhuma conta encontrada. Quem entrou com a Apple escondendo o e-mail aparece com um endereço @privaterelay.appleid.com; tente pelo usuário.'));
+      out.replaceChildren(
+        h('ul', { class: 'list flat' }, rows.map((r) => h('li', {}, h('button', { onclick: () => openUser(r.id) }, h('b', {}, r.username ? `@${r.username}` : r.email), planTag(r.plan), h('span', { class: 'sub' }, [r.username ? r.email : 'sem usuário', `conta de ${fullDate(r.created_at)}`, r.last_seen ? `usou em ${fullDate(r.last_seen)}` : 'sem uso registrado'].join(' · ')))))),
+        rows.length === 30 ? h('p', { class: 'muted small' }, 'Mostrando 30. Digite mais para afinar a busca.') : '',
+      );
+    } catch (e) {
+      if (mine === seq) out.replaceChildren(h('div', { class: 'msg error' }, userErr(e)));
+    }
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(run, 350);
+  });
+  if (userQuery) run();
+  return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Procurar pessoa')), h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, 'Abra a ficha para ver a conta ou dar Plus ou Pro de cortesia.'), el, out);
+}
+
+function courtesyCard() {
+  const box = h('div', {}, h('p', { class: 'muted small' }, 'Carregando…'));
+  rpc('admin_courtesies')
+    .then((list) =>
+      box.replaceChildren(
+        list.length
+          ? h('ul', { class: 'list flat' }, list.map((g) => h('li', {}, h('button', { onclick: () => openUser(g.user_id) }, h('b', {}, g.username ? `@${g.username}` : g.email), planTag(g.plan), h('span', { class: 'sub' }, [new Date(g.starts_at) > new Date() ? `começa em ${fullDate(g.starts_at)}` : null, untilText(g.ends_at), g.note].filter(Boolean).join(' · '))))))
+          : h('p', { class: 'muted small' }, 'Ninguém com cortesia agora.'),
+      ),
+    )
+    .catch((e) => box.replaceChildren(h('div', { class: 'msg error' }, userErr(e))));
+  return h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Cortesias ativas')), box);
+}
+
+function grantCard(u, name) {
+  let plan = 'plus';
+  let months = 1;
+  const note = h('input', { type: 'text', maxlength: '200', placeholder: 'Ex.: beta tester, imprensa', autocomplete: 'off' });
+  const box = msgBox();
+  const planSeg = h('div');
+  const timeSeg = h('div');
+  const draw = () => {
+    planSeg.replaceChildren(seg([['plus', 'Plus'], ['pro', 'Pro']], plan, (v) => { plan = v; draw(); }, 'Plano'));
+    timeSeg.replaceChildren(seg([[1, '1 mês'], [3, '3 meses'], [6, '6 meses'], [12, '1 ano'], [null, 'Sem prazo']], months, (v) => { months = v; draw(); }, 'Duração'));
+  };
+  draw();
+  const btn = h('button', { class: 'btn dark' }, 'Dar cortesia');
+  btn.addEventListener('click', async () => {
+    const time = months === null ? 'sem prazo' : months === 12 ? 'por 1 ano' : months === 1 ? 'por 1 mês' : `por ${months} meses`;
+    if (!confirm(`Dar ${PLAN_NAMES[plan]} ${time} para ${name} (${u.account.email})?`)) return;
+    btn.disabled = true;
+    try {
+      await rpc('admin_grant_plan', { p_user: u.id, p_plan: plan, p_months: months, p_note: note.value });
+      toast('Cortesia liberada');
+      renderShell();
+    } catch (e) {
+      say(box, userErr(e));
+      btn.disabled = false;
+    }
+  });
+  return h(
+    'section',
+    { class: 'card' },
+    h('div', { class: 'card-head' }, h('h2', {}, 'Dar Plus ou Pro')),
+    u.subscription?.active ? h('div', { class: 'msg error', style: 'margin:0 0 14px' }, `Essa pessoa paga ${PLAN_NAMES[u.subscription.plan]} pela loja. A cortesia não cancela nem pausa essa cobrança.`) : null,
+    h('div', { class: 'grant-form' }, h('div', {}, h('span', { class: 'flabel' }, 'Plano'), planSeg), h('div', {}, h('span', { class: 'flabel' }, 'Duração'), timeSeg), h('label', {}, 'Motivo (só você vê)', note)),
+    h('p', { class: 'muted small', style: 'margin-top:12px' }, 'Se a pessoa já tem esse plano de graça, o tempo novo começa quando o atual acabar. Aparece no app quando ele atualizar o plano. Não conta como receita nem gera comissão.'),
+    box,
+    h('div', { class: 'actions' }, btn),
+  );
+}
+
+async function viewUser(body, id) {
+  const back = h('button', { class: 'btn small', onclick: () => { userOpen = null; renderShell(); } }, 'Voltar para a busca');
+  let u;
+  try {
+    u = await rpc('admin_user', { p_id: id });
+  } catch (e) {
+    return body.replaceChildren(h('div', {}, back), empty('Não deu para abrir a conta', userErr(e)));
+  }
+  const a = u.account;
+  const name = a.username ? `@${a.username}` : a.email;
+  const now = new Date();
+  const sub = u.subscription;
+  const founder = u.founder_until && new Date(u.founder_until) > now ? u.founder_until : null;
+  const activeGrant = u.grants.find((g) => g.plan === u.plan && new Date(g.starts_at) <= now && new Date(g.ends_at) > now);
+  const source = sub?.active && sub.plan === u.plan
+    ? `Assinatura na ${STORES[sub.store] ?? sub.store ?? 'loja'}${sub.expires_at ? `, ${untilText(sub.expires_at)}` : ''}`
+    : u.plan === 'plus' && founder ? `Fundador, ${untilText(founder)}`
+    : activeGrant ? `${GRANT_REASONS[activeGrant.reason] ?? activeGrant.reason}, ${untilText(activeGrant.ends_at)}`
+    : 'Grátis';
+  const copy = (label, text) => h('button', { class: 'btn small', onclick: () => navigator.clipboard.writeText(text).then(() => toast('Copiado'), () => toast('Não deu para copiar', true)) }, label);
+  const limit = (used, max) => (max == null ? `${num(used)} (sem limite)` : `${num(used)} de ${num(max)}`);
+  const l = u.usage.limits ?? {};
+  const grantRow = (g) => {
+    const live = new Date(g.ends_at) > now;
+    const state = g.revoked_at ? `cancelada em ${fullDate(g.revoked_at)}` : !live ? `acabou em ${fullDate(g.ends_at)}` : new Date(g.starts_at) > now ? `de ${fullDate(g.starts_at)}, ${untilText(g.ends_at)}` : untilText(g.ends_at);
+    const cancel = live && g.reason === 'cortesia' ? h('button', { class: 'btn small danger' }, 'Cancelar') : null;
+    cancel?.addEventListener('click', async () => {
+      if (!confirm(`Cancelar o ${PLAN_NAMES[g.plan]} de cortesia de ${name}? Vale na hora.`)) return;
+      cancel.disabled = true;
+      try {
+        await rpc('admin_revoke_grant', { p_id: g.id });
+        toast('Cortesia cancelada');
+        renderShell();
+      } catch (e) {
+        toast(userErr(e), true);
+        cancel.disabled = false;
+      }
+    });
+    return h('tr', {}, h('td', {}, planTag(g.plan)), h('td', {}, GRANT_REASONS[g.reason] ?? g.reason, g.note || g.by ? h('div', { class: 'muted small' }, [g.note, g.by ? `por ${g.by}` : null].filter(Boolean).join(' · ')) : null), h('td', {}, state), h('td', { class: 'num' }, cancel));
+  };
+  body.replaceChildren(
+    h('div', {}, back),
+    h(
+      'div',
+      { class: 'grid g2-1' },
+      h(
+        'section',
+        { class: 'card dark-card' },
+        h('div', { class: 'card-head' }, h('h2', { class: 'uname' }, name), a.admin ? h('span', { class: 'tag grey' }, 'admin') : null, a.banned ? h('span', { class: 'tag bad' }, 'bloqueada') : null),
+        h('div', { class: 'code-big' }, PLAN_NAMES[u.plan] ?? u.plan),
+        h('p', { class: 'muted', style: 'margin-top:6px' }, source),
+        h('div', { class: 'bar-line' }),
+        h('div', { class: 'tiles' }, h('div', { class: 'tile' }, h('span', { class: 'n' }, num(u.app.days_30)), h('span', { class: 'l' }, 'dias de uso em 30')), h('div', { class: 'tile' }, h('span', { class: 'n' }, num(u.app.days_total)), h('span', { class: 'l' }, 'dias no total')), h('div', { class: 'tile' }, h('span', { class: 'n' }, u.app.last_day ? dayLabel(u.app.last_day) : '—'), h('span', { class: 'l' }, 'último uso'))),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'Conta')),
+        kv([
+          ['E-mail', h('span', { class: 'break' }, a.email ?? '—')],
+          ['E-mail confirmado', a.confirmed ? 'Sim' : 'Não'],
+          ['Entra com', a.providers.map((p) => PROVIDERS[p] ?? p).join(', ') || '—'],
+          ['Criada em', fullDate(a.created_at)],
+          ['Último login', when(a.last_sign_in_at) || '—'],
+          u.partner && ['Veio pelo parceiro', u.partner],
+          u.invited > 0 && ['Pessoas que indicou', num(u.invited)],
+        ]),
+        h('div', { class: 'row', style: 'margin-top:16px;gap:8px' }, copy('Copiar e-mail', a.email ?? ''), copy('Copiar ID', u.id)),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'grid g2-1' },
+      grantCard(u, name),
+      h(
+        'section',
+        { class: 'card' },
+        h('div', { class: 'card-head' }, h('h2', {}, 'App e uso')),
+        kv([
+          ['Aparelho', PLATFORMS[u.app.last?.platform ?? u.app.platform] ?? '—'],
+          ['Versão', u.app.last?.version ?? '—'],
+          ['Notificações', u.app.push ? 'Ligadas' : 'Sem aparelho registrado'],
+          ['Última sincronização', when(u.app.synced_at) || 'Nunca'],
+          ['Itens sincronizados', num(u.app.records)],
+          ['Fotos com IA hoje', limit(u.usage.photo_today, l.meal_ai_daily)],
+          ['Fotos com IA em 7 dias', limit(u.usage.photo_week, l.meal_ai_weekly)],
+          ['Registros por texto hoje', limit(u.usage.text_today, l.meal_text_daily)],
+          ...u.consents.map((c) => [CONSENTS[c.kind] ?? c.kind, `${c.granted ? 'Autorizou' : 'Retirou'} em ${fullDate(c.created_at)}`]),
+        ]),
+        h('h3', {}, 'Parte social'),
+        u.social.profile ? kv([['Amigos', num(u.social.friends)], ['Grupos', num(u.social.groups)], ['Denúncias recebidas', num(u.social.reports)]]) : h('p', { class: 'muted small' }, 'Não usa a parte social.'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'grid g2' },
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Planos ganhos')), u.grants.length ? h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Plano'), h('th', {}, 'Origem'), h('th', {}, 'Validade'), h('th', {}, ''))), h('tbody', {}, u.grants.map(grantRow)))) : h('p', { class: 'muted small' }, 'Nenhum plano ganho até hoje.')),
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Pagamentos')), u.payments.length ? h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Tipo'), h('th', {}, 'Plano'), h('th', { class: 'num' }, 'Valor'))), h('tbody', {}, u.payments.map((p) => h('tr', {}, h('td', {}, fullDate(p.paid_at)), h('td', {}, PAY_KINDS[p.kind] ?? p.kind, p.sandbox ? h('span', { class: 'tag grey' }, 'teste') : null), h('td', {}, PLAN_NAMES[p.plan] ?? '—'), h('td', { class: 'num' }, new Intl.NumberFormat('pt-BR', { style: 'currency', currency: p.currency || 'BRL' }).format(Number(p.amount)))))))) : h('p', { class: 'muted small' }, 'Nenhum pagamento registrado. O registro começou em dezembro de 2026.')),
+    ),
+    h(
+      'div',
+      { class: 'grid g2' },
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Erros recentes')), u.errors.length ? h('ul', { class: 'plain' }, u.errors.map((e) => h('li', {}, h('div', { class: 'msgtext' }, e.message, e.fatal ? h('span', { class: 'tag bad' }, 'fechou o app') : null), h('div', { class: 'muted small' }, [when(e.created_at), e.app_version, e.device, e.screen].filter(Boolean).join(' · '))))) : h('p', { class: 'muted small' }, 'Nenhum erro registrado.')),
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Mensagens enviadas')), u.feedback.length ? h('ul', { class: 'plain' }, u.feedback.map((f) => h('li', {}, h('div', { class: 'msgtext' }, f.message), h('div', { class: 'muted small' }, [when(f.created_at), f.app_version].filter(Boolean).join(' · '))))) : h('p', { class: 'muted small' }, 'Nenhuma mensagem pelo app.')),
+    ),
+    h('p', { class: 'muted small' }, 'Peso, medidas, refeições, treinos e medicação não aparecem aqui.'),
+  );
+}
+
 async function viewPeople(body, o) {
+  if (userOpen) return viewUser(body, userOpen);
   const st = await rpc('admin_settings');
   const totalVersions = Object.values(o.versions).reduce((a, b) => a + b, 0);
 
@@ -752,6 +972,7 @@ async function viewPeople(body, o) {
   });
 
   body.replaceChildren(
+    h('div', { class: 'grid g2-1' }, userSearchCard(), courtesyCard()),
     h(
       'div',
       { class: 'grid g3' },
