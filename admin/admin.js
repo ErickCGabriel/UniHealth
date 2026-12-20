@@ -70,6 +70,8 @@ const ICONS = {
   image: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  key: 'M14.5 9.5a4.5 4.5 0 1 1-2.2-3.9M12 12l8-8M17 7l2.5 2.5',
+  history: 'M4 12a8 8 0 1 0 2.5-5.8L4 8M4 4v4h4M12 8v4l3 2',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 };
 const icon = (name, size = 20) =>
@@ -294,7 +296,10 @@ function hbars(entries, total) {
 // ---------- entrada: login → duas etapas → permissão → painel ----------
 
 let routing = 0;
-const me = { email: '', name: '', avatar: '' };
+const me = { email: '', name: '', avatar: '', role: null, perms: {} };
+const isAdmin = () => me.role === 'admin';
+/** O que aparece na tela. Quem garante de verdade é o banco (panel_can). */
+const can = (area, edit = false) => isAdmin() || (edit ? me.perms[area] === 'editar' : !!me.perms[area]);
 
 async function route() {
   const my = ++routing;
@@ -316,10 +321,15 @@ async function route() {
     const verified = (f.totp ?? []).filter((x) => x.status === 'verified');
     return verified.length ? viewChallenge(verified[0]) : viewEnroll(f.all ?? []);
   }
-  const { data: ok, error } = await sb.rpc('is_catalog_admin');
+  const { data: who, error } = await sb.rpc('panel_me');
   if (my !== routing) return;
   if (error) return viewError(errText(error));
-  if (ok !== true) return viewDenied();
+  if (!who) return viewDenied();
+  me.role = who.role;
+  me.perms = who.perms ?? {};
+  if (who.name) me.name = who.name.split(' ')[0];
+  if (who.must_change) return viewNewPassword();
+  if (!allowedViews().length) return viewDenied();
   return renderShell();
 }
 
@@ -330,6 +340,7 @@ sb.auth.onAuthStateChange((event) => {
 async function signOut() {
   await sb.auth.signOut();
   Object.assign(cache, { overview: null, foods: null, exercises: null });
+  Object.assign(me, { role: null, perms: {} });
   route();
 }
 
@@ -373,7 +384,7 @@ function viewLogin() {
     },
     'Entrar com Google',
   );
-  authCard(h('h1', {}, 'Entrar no painel'), h('p', { class: 'muted small' }, 'Só para quem administra o UniHealth.'), google, h('div', { class: 'or' }, 'ou'), form, box);
+  authCard(h('h1', {}, 'Entrar no painel'), h('p', { class: 'muted small' }, 'Só para quem cuida do UniHealth.'), google, h('div', { class: 'or' }, 'ou'), form, box);
 }
 
 function codeForm(onCode, label = 'Confirmar') {
@@ -426,10 +437,49 @@ async function viewEnroll(allFactors) {
   );
 }
 
+function viewNewPassword() {
+  const box = msgBox();
+  const a = h('input', { type: 'password', autocomplete: 'new-password', minlength: '10', maxlength: '72', required: true });
+  const b = h('input', { type: 'password', autocomplete: 'new-password', minlength: '10', maxlength: '72', required: true });
+  const btn = h('button', { class: 'btn dark full', type: 'submit' }, 'Salvar e entrar');
+  authCard(
+    h('h1', {}, 'Crie a sua senha'),
+    h('p', { class: 'muted small' }, 'A senha que você recebeu é provisória. Escolha uma só sua, com 10 caracteres ou mais.'),
+    h(
+      'form',
+      {
+        style: 'display:grid;gap:12px',
+        onsubmit: async (e) => {
+          e.preventDefault();
+          if (a.value !== b.value) return say(box, 'As duas senhas estão diferentes.');
+          btn.disabled = true;
+          const { error } = await sb.auth.updateUser({ password: a.value });
+          if (error) {
+            btn.disabled = false;
+            return say(box, error.code === 'same_password' ? 'Use uma senha diferente da provisória.' : error.code === 'weak_password' ? 'Essa senha é fraca ou já vazou em outro site. Use outra.' : errText(error));
+          }
+          try {
+            await rpc('panel_password_done');
+            route();
+          } catch (err) {
+            btn.disabled = false;
+            say(box, errText(err));
+          }
+        },
+      },
+      h('label', {}, 'Nova senha', a),
+      h('label', {}, 'Repita a senha', b),
+      btn,
+      box,
+    ),
+    h('button', { class: 'btn ghost', onclick: signOut }, 'Sair'),
+  );
+}
+
 function viewDenied() {
   authCard(
     h('h1', {}, 'Conta sem acesso'),
-    h('p', { class: 'muted' }, 'Esta conta entrou, mas não está na lista de administradores.'),
+    h('p', { class: 'muted' }, 'Esta conta entrou, mas não tem acesso ao painel. Fale com quem administra o UniHealth.'),
     h('button', { class: 'btn dark full', onclick: signOut }, 'Entrar com outra conta'),
   );
 }
@@ -439,7 +489,8 @@ function viewDenied() {
 const cache = { overview: null, foods: null, exercises: null };
 const VIEWS = {
   inicio: { label: 'Visão geral', icon: 'home', title: () => `Olá, ${me.name || 'admin'}!`, sub: () => 'Como o UniHealth está hoje', render: viewOverview },
-  pessoas: { label: 'Pessoas e planos', icon: 'users', sub: () => 'Procurar contas, cortesias, limites e configurações', render: viewPeople },
+  pessoas: { admin: true, label: 'Pessoas e planos', icon: 'users', sub: () => 'Procurar contas, cortesias, limites e configurações', render: viewPeople },
+  equipe: { admin: true, label: 'Equipe', icon: 'key', sub: () => 'Quem ajuda no painel e o que cada um pode fazer', render: viewTeam },
   parceiros: { label: 'Parceiros', icon: 'link', sub: () => 'Nutricionistas, personais e academias que indicam o app', render: viewPartners },
   ia: { label: 'Uso de IA', icon: 'ai', sub: () => 'Chamadas e custo por dia', render: viewAI },
   feedback: { label: 'Feedback', icon: 'message', badge: (o) => o?.pending.feedback, sub: () => 'O que as pessoas mandaram pelo app', render: viewFeedback },
@@ -449,14 +500,20 @@ const VIEWS = {
   alimentos: { label: 'Alimentos', icon: 'food', group: 'Catálogo', sub: () => 'Banco de alimentos do app (TACO + painel)', render: viewFoods },
   exercicios: { label: 'Exercícios', icon: 'dumbbell', group: 'Catálogo', sub: () => 'Biblioteca, músculos e fotos', render: viewExercises },
   faltando: { label: 'Não encontrados', icon: 'missing', group: 'Catálogo', badge: (o) => o?.pending.misses, sub: () => 'Alimentos procurados que não existem no banco', render: viewMisses },
+  historico: { admin: true, label: 'Histórico', icon: 'history', group: 'Catálogo', sub: () => 'Quem mudou o quê em alimentos e exercícios', render: viewHistory },
 };
+const allowedView = (id) => (VIEWS[id].admin ? isAdmin() : can(id));
+const allowedViews = () => ['inicio', 'alimentos', 'exercicios', ...Object.keys(VIEWS)].filter(allowedView);
 const currentView = () => {
   const id = location.hash.replace(/^#\/?/, '');
-  return VIEWS[id] ? id : 'inicio';
+  return VIEWS[id] && allowedView(id) ? id : allowedViews()[0];
 };
 const go = (id) => {
+  if (!allowedView(id)) return toast('Você não tem acesso a essa parte.', true);
   if (id === 'parceiros') partnerOpen = null;
   if (id === 'pessoas') userOpen = null;
+  if (id === 'equipe') teamOpen = null;
+  if (id === 'historico') histUser = null;
   if (currentView() === id) renderShell();
   else location.hash = `/${id}`;
 };
@@ -468,26 +525,26 @@ let pendingAfterRender = null;
 async function renderShell() {
   const id = currentView();
   const v = VIEWS[id];
-  if (!cache.overview) {
+  if (!cache.overview && can('inicio')) {
     try {
       cache.overview = await rpc('admin_overview');
     } catch (e) {
       return viewError(errText(e));
     }
   }
-  const o = cache.overview;
+  const o = cache.overview ?? { pending: {} };
   const navItem = (key) => {
     const it = VIEWS[key];
     const b = it.badge?.(o);
     return h('button', { class: 'nav', 'aria-current': key === id ? 'page' : null, onclick: () => go(key) }, icon(it.icon), it.label, b ? h('span', { class: 'badge', 'aria-label': `${b} pendentes` }, b > 99 ? '99+' : b) : null);
   };
-  const keys = Object.keys(VIEWS);
+  const keys = Object.keys(VIEWS).filter(allowedView);
   const side = h(
     'nav',
     { class: 'side', 'aria-label': 'Seções' },
     h('div', { class: 'logo' }, logoMark(30), 'UniHealth'),
     keys.filter((k) => !VIEWS[k].group).map(navItem),
-    h('div', { class: 'label' }, 'Catálogo'),
+    keys.some((k) => VIEWS[k].group) ? h('div', { class: 'label' }, 'Catálogo') : null,
     keys.filter((k) => VIEWS[k].group).map(navItem),
     h('div', { class: 'foot' }, h('div', { class: 'account' }, me.email), h('button', { class: 'nav', onclick: signOut }, icon('logout'), 'Sair')),
   );
@@ -497,7 +554,7 @@ async function renderShell() {
     'header',
     { class: 'top' },
     h('div', { class: 'title' }, h('h1', {}, v.title?.() ?? v.label), h('span', { class: 'sub' }, v.sub())),
-    h('button', { class: 'btn dark', onclick: () => openNewFood() }, icon('plus', 18), h('span', {}, 'Novo alimento')),
+    can('alimentos', true) ? h('button', { class: 'btn dark', onclick: () => openNewFood() }, icon('plus', 18), h('span', {}, 'Novo alimento')) : null,
     h('button', {
       class: 'round', title: 'Atualizar dados', 'aria-label': 'Atualizar dados',
       onclick: () => {
@@ -505,12 +562,12 @@ async function renderShell() {
         renderShell().then(() => toast('Dados atualizados'));
       },
     }, icon('refresh')),
-    h('button', { class: 'round', title: 'Pendências', 'aria-label': `Pendências: ${pendingTotal}`, onclick: () => go(firstPending) }, icon('bell'), pendingTotal ? h('span', { class: 'dot' }) : null),
+    isAdmin() ? h('button', { class: 'round', title: 'Pendências', 'aria-label': `Pendências: ${pendingTotal}`, onclick: () => go(firstPending) }, icon('bell'), pendingTotal ? h('span', { class: 'dot' }) : null) : null,
     h('div', { class: 'avatar', title: me.email }, me.avatar ? h('img', { src: me.avatar, alt: '', referrerpolicy: 'no-referrer' }) : (me.name || '?').charAt(0).toUpperCase()),
   );
   const body = h('div', { class: 'grid' }, h('div', { class: 'skeleton' }));
   $app.className = '';
-  $app.replaceChildren(h('div', { class: 'frame' }, side, h('main', { class: 'main' }, top, body)));
+  $app.replaceChildren(h('div', { class: `frame${isAdmin() ? '' : ' member'}` }, side, h('main', { class: 'main' }, top, body)));
   document.title = `${v.label} · Painel UniHealth`;
   try {
     await v.render(body, o);
@@ -639,6 +696,7 @@ async function viewOverview(body, o) {
       h('button', { class: 'add-tile', onclick: () => openNewFood() }, icon('plus'), 'Novo alimento'),
     ),
   );
+  if (!isAdmin()) return partnersRow.replaceChildren(h('p', { class: 'muted small' }, 'Só quem administra vê este resumo.'));
   rpc('admin_partners')
     .then((list) => {
       const top = [...list].filter((p) => p.active).sort((a, b) => b.signups - a.signups || b.visits_30d - a.visits_30d).slice(0, 3);
@@ -1086,7 +1144,7 @@ async function resolveToggle(kind, ref, on) {
     toast(errText(e), true);
   }
 }
-const resolveBtn = (kind, ref, resolved) => h('button', { class: `btn small${resolved ? '' : ' dark'}`, onclick: () => resolveToggle(kind, ref, !resolved) }, resolved ? 'Reabrir' : icon('check', 16), resolved ? null : 'Resolvido');
+const resolveBtn = (kind, ref, resolved) => !isAdmin() ? null : h('button', { class: `btn small${resolved ? '' : ' dark'}`, onclick: () => resolveToggle(kind, ref, !resolved) }, resolved ? 'Reabrir' : icon('check', 16), resolved ? null : 'Resolvido');
 
 async function viewFeedback(body) {
   const rows = await rpc('admin_feedback', { p_limit: 300 });
@@ -1109,7 +1167,7 @@ async function viewFeedback(body) {
               h(
                 'div',
                 { class: 'acts' },
-                r.screenshot_path
+                r.screenshot_path && isAdmin()
                   ? h('button', {
                       class: 'btn small',
                       onclick: async () => {
@@ -1318,8 +1376,8 @@ function partnerCard(p) {
 }
 
 async function viewPartners(body) {
-  if (partnerOpen === 'novo') return body.replaceChildren(h('div', { class: 'grid g2-1' }, h('section', { class: 'card' }, partnerForm(null)), partnerHelp()));
-  if (partnerOpen !== null) return viewPartner(body, partnerOpen);
+  if (partnerOpen === 'novo' && isAdmin()) return body.replaceChildren(h('div', { class: 'grid g2-1' }, h('section', { class: 'card' }, partnerForm(null)), partnerHelp()));
+  if (partnerOpen !== null && partnerOpen !== 'novo') return viewPartner(body, partnerOpen);
   const list = await rpc('admin_partners');
   const sum = (k) => list.reduce((a, p) => a + Number(p[k] || 0), 0);
   const ranked = [...list].sort((a, b) => b.active - a.active || b.signups - a.signups || b.visits - a.visits);
@@ -1484,7 +1542,7 @@ async function viewPartner(body, id) {
           )
         : empty('Ninguém ainda', 'Quando alguém criar a conta com o código, aparece aqui.'),
     ),
-    h('section', { class: 'card' }, partnerForm(p, locked)),
+    ...(isAdmin() ? [h('section', { class: 'card' }, partnerForm(p, locked))] : []),
   );
 }
 
@@ -1546,7 +1604,7 @@ function commissionBlock(p) {
       'section',
       { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', {}, 'Repasses')),
-      payoutForm,
+      isAdmin() ? payoutForm : null,
       payouts.length
         ? h('div', { class: 'table-wrap', style: 'margin-top:14px' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Anotação'), h('th', { class: 'num' }, 'Valor'), h('th', {}, ''))), h('tbody', {}, payouts.map((o) => {
             const d = new Date(`${o.paid_on}T12:00:00`).toLocaleDateString('pt-BR');
@@ -1560,7 +1618,7 @@ function commissionBlock(p) {
                 toast(errText(err), true);
               }
             };
-            return h('tr', {}, h('td', {}, d), h('td', { class: 'muted' }, o.note || '—'), h('td', { class: 'num' }, h('b', {}, brl(o.amount))), h('td', { class: 'num' }, h('button', { class: 'btn ghost small', type: 'button', onclick: del }, 'Apagar')));
+            return h('tr', {}, h('td', {}, d), h('td', { class: 'muted' }, o.note || '—'), h('td', { class: 'num' }, h('b', {}, brl(o.amount))), h('td', { class: 'num' }, isAdmin() ? h('button', { class: 'btn ghost small', type: 'button', onclick: del }, 'Apagar') : null));
           }))))
         : h('p', { class: 'muted small', style: 'margin-top:12px' }, 'Nenhum repasse registrado.'),
     ),
@@ -1639,6 +1697,315 @@ function partnerForm(p, locked = false) {
   );
 }
 
+// ---------- equipe ----------
+
+const AREAS = [
+  ['alimentos', 'Alimentos', 'Banco de alimentos do app', true],
+  ['exercicios', 'Exercícios', 'Biblioteca, músculos e fotos', true],
+  ['faltando', 'Não encontrados', 'Nomes procurados que não existem. Quem edita alimentos também resolve esta lista'],
+  ['inicio', 'Visão geral', 'Totais de contas, uso e pendências'],
+  ['ia', 'Uso de IA', 'Chamadas e custo'],
+  ['site', 'Site', 'Visitas e cliques'],
+  ['erros', 'Erros', 'Falhas técnicas do app'],
+  ['feedback', 'Feedback', 'Mensagens e contatos', false, true],
+  ['denuncias', 'Denúncias', 'Usuários envolvidos e motivos', false, true],
+  ['parceiros', 'Parceiros', 'Nomes, comissões e quem usou o código', false, true],
+];
+const TEAM_ERRORS = {
+  sem_acesso: 'Sem permissão. Entre de novo com a verificação em duas etapas.',
+  senha_curta: 'A senha precisa ter de 10 a 72 caracteres.',
+  senha_fraca: 'Essa senha é fraca ou já vazou em outro site. Use outra.',
+  pedido_invalido: 'Confira o nome e o e-mail.',
+  permissao_invalida: 'Alguma permissão não é aceita.',
+  conta_da_pessoa: 'Essa conta foi criada pela própria pessoa. Só ela pode trocar a senha.',
+  conta_nao_existe: 'Não existe conta com esse e-mail.',
+  ja_e_admin: 'Essa conta já é administradora.',
+  falha: 'Não deu certo. Tente de novo.',
+};
+const teamErr = (e) => TEAM_ERRORS[e?.message] ?? errText(e);
+async function teamCall(payload) {
+  const { data, error } = await sb.functions.invoke('panel-team', { body: payload });
+  if (error) {
+    const info = await error.context?.json?.().catch(() => null);
+    throw new Error(info?.error ?? 'falha');
+  }
+  return data;
+}
+/** Senha fácil de ditar: sem letras e números que se confundem. */
+function makePassword() {
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const out = [];
+  while (out.length < 14) for (const n of crypto.getRandomValues(new Uint8Array(32))) if (n < 256 - (256 % abc.length) && out.length < 14) out.push(abc[n % abc.length]);
+  return `${out.slice(0, 5).join('')}-${out.slice(5, 10).join('')}-${out.slice(10).join('')}`;
+}
+let teamOpen = null; // null = lista; 'novo' = formulário; id = pessoa
+
+function passwordField(label) {
+  const input = h('input', { type: 'text', minlength: '10', maxlength: '72', autocomplete: 'off', spellcheck: 'false', value: makePassword() });
+  const again = h('button', { class: 'btn small', type: 'button', onclick: () => { input.value = makePassword(); } }, 'Gerar outra');
+  return { input, el: h('div', { class: 'wide' }, h('label', {}, label, input), h('div', { style: 'margin-top:8px' }, again)) };
+}
+
+/** Mostra o login uma única vez: a senha não fica guardada em lugar nenhum. */
+function loginCard(name, email, password) {
+  const text = `Painel do UniHealth: https://unihealthapp.com.br/admin/\nE-mail: ${email}\nSenha provisória: ${password}\nNo primeiro acesso você ativa a verificação em duas etapas e cria a sua senha.`;
+  return h(
+    'section',
+    { class: 'card' },
+    h('div', { class: 'card-head' }, h('h2', {}, `Login de ${name}`)),
+    h('p', { class: 'small' }, 'Copie agora: a senha não aparece de novo. Mande só para a própria pessoa.'),
+    h('div', { class: 'linkbox', style: 'white-space:pre-wrap' }, text),
+    h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn dark', onclick: () => navigator.clipboard.writeText(text).then(() => toast('Copiado'), () => toast('Não deu para copiar', true)) }, 'Copiar'), h('button', { class: 'btn', onclick: () => { teamOpen = null; renderShell(); } }, 'Voltar para a equipe')),
+  );
+}
+
+function permsField(perms) {
+  const state = { ...perms };
+  const warn = h('p', { class: 'small', style: 'color:var(--bad);margin:10px 0 0' });
+  const rows = AREAS.map(([key, label, hint, editable, personal]) => {
+    const see = h('input', { type: 'checkbox', checked: !!state[key], 'aria-label': `Ver ${label}` });
+    const edit = editable ? h('input', { type: 'checkbox', checked: state[key] === 'editar', 'aria-label': `Editar ${label}` }) : null;
+    const sync = () => {
+      if (edit?.checked) see.checked = true;
+      if (see.checked) state[key] = edit?.checked ? 'editar' : 'ver';
+      else delete state[key];
+      warn.textContent = AREAS.some((a) => a[4] && state[a[0]]) ? 'Atenção: você liberou uma parte com dados de usuários. Libere só para quem precisa mesmo ver.' : '';
+    };
+    see.addEventListener('change', () => {
+      if (!see.checked && edit) edit.checked = false;
+      sync();
+    });
+    edit?.addEventListener('change', sync);
+    sync();
+    return h('tr', {}, h('td', {}, h('b', {}, label), personal ? h('span', { class: 'tag line' }, 'dados de usuários') : null, h('div', { class: 'muted small' }, hint)), h('td', { class: 'num' }, see), h('td', { class: 'num' }, edit ?? h('span', { class: 'muted' }, '—')));
+  });
+  return {
+    state,
+    el: h('div', {}, h('div', { class: 'table-wrap' }, h('table', { class: 'perms' }, h('thead', {}, h('tr', {}, h('th', {}, 'Parte do painel'), h('th', { class: 'num' }, 'Pode ver'), h('th', { class: 'num' }, 'Pode editar'))), h('tbody', {}, rows))), warn, h('p', { class: 'muted small', style: 'margin-top:10px' }, 'Pessoas e planos, Equipe e Histórico são só seus.')),
+  };
+}
+
+function newMember(body) {
+  const name = h('input', { maxlength: '80', required: true, autocomplete: 'off' });
+  const email = h('input', { type: 'email', required: true, autocomplete: 'off' });
+  const pass = passwordField('Senha provisória (a pessoa troca no primeiro acesso)');
+  const perms = permsField({ alimentos: 'editar', exercicios: 'editar' });
+  const box = msgBox();
+  const save = h('button', { class: 'btn dark', type: 'submit' }, 'Criar login');
+  const form = h(
+    'form',
+    {
+      class: 'card',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const who = name.value.trim();
+        const mail = email.value.trim().toLowerCase();
+        if (!who) return say(box, 'Escreva o nome da pessoa.');
+        if (!Object.keys(perms.state).length) return say(box, 'Marque pelo menos uma parte que a pessoa pode ver.');
+        save.disabled = true;
+        say(box, 'Criando…', 'ok');
+        try {
+          await teamCall({ action: 'create', name: who, email: mail, password: pass.input.value, perms: perms.state });
+          body.replaceChildren(loginCard(who, mail, pass.input.value));
+        } catch (err) {
+          save.disabled = false;
+          if (err.message !== 'ja_existe') return say(box, teamErr(err));
+          say(box, '', 'ok');
+          if (!confirm(`${mail} já tem conta no UniHealth.\n\nDar acesso ao painel com o login que essa pessoa já usa? A senha dela não muda.`)) return;
+          try {
+            await rpc('admin_team_save', { p_user: null, p_email: mail, p_name: who, p_perms: perms.state, p_active: true });
+            toast('Acesso liberado');
+            teamOpen = null;
+            renderShell();
+          } catch (e2) {
+            say(box, teamErr(e2));
+          }
+        }
+      },
+    },
+    h('h2', {}, 'Nova pessoa na equipe'),
+    h('div', { class: 'fgrid', style: 'margin:16px 0' }, h('label', { class: 'wide' }, 'Nome', name), h('label', { class: 'wide' }, 'E-mail da pessoa (será o login)', email), pass.el),
+    h('h3', {}, 'O que ela pode fazer'),
+    perms.el,
+    box,
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { teamOpen = null; renderShell(); } }, 'Cancelar'), save),
+  );
+  body.replaceChildren(form);
+  name.focus();
+}
+
+function editMember(body, m) {
+  const name = h('input', { maxlength: '80', required: true, value: m.name });
+  const active = h('input', { type: 'checkbox', checked: m.active });
+  const perms = permsField(m.perms);
+  const box = msgBox();
+  const save = h('button', { class: 'btn dark', type: 'submit' }, 'Salvar');
+  const form = h(
+    'form',
+    {
+      class: 'card',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        save.disabled = true;
+        try {
+          await rpc('admin_team_save', { p_user: m.user_id, p_email: null, p_name: name.value, p_perms: perms.state, p_active: active.checked });
+          toast('Permissões salvas');
+          teamOpen = null;
+          renderShell();
+        } catch (err) {
+          say(box, teamErr(err));
+          save.disabled = false;
+        }
+      },
+    },
+    h('h2', {}, m.name),
+    h('p', { class: 'muted small break', style: 'margin-top:4px' }, m.email),
+    h('div', { class: 'fgrid', style: 'margin:16px 0' }, h('label', { class: 'wide' }, 'Nome', name)),
+    h('h3', {}, 'O que pode fazer'),
+    perms.el,
+    h('label', { class: 'check', style: 'margin-top:14px' }, active, 'Acesso ativo (desmarque para pausar)'),
+    h('p', { class: 'muted small', style: 'margin-top:6px' }, 'As mudanças valem na hora. O menu da pessoa se ajusta quando ela atualizar a página.'),
+    box,
+    h('div', { class: 'actions' }, save),
+  );
+  const pass = passwordField('Nova senha provisória');
+  const passBox = msgBox();
+  const reset = h('button', { class: 'btn' }, 'Trocar senha');
+  reset.addEventListener('click', async () => {
+    if (!confirm(`Trocar a senha de ${m.name}? O acesso aberto cai, e a verificação em duas etapas é configurada de novo.`)) return;
+    reset.disabled = true;
+    try {
+      await teamCall({ action: 'reset', user_id: m.user_id, password: pass.input.value });
+      body.replaceChildren(loginCard(m.name, m.email, pass.input.value));
+    } catch (err) {
+      say(passBox, teamErr(err));
+      reset.disabled = false;
+    }
+  });
+  const remove = h('button', { class: 'btn danger' }, 'Tirar da equipe');
+  remove.addEventListener('click', async () => {
+    if (!confirm(`Tirar ${m.name} da equipe? Perde o acesso na hora. O que já editou continua no app e no histórico.`)) return;
+    try {
+      await rpc('admin_team_remove', { p_user: m.user_id });
+      toast('Acesso removido');
+      teamOpen = null;
+      renderShell();
+    } catch (err) {
+      toast(teamErr(err), true);
+    }
+  });
+  body.replaceChildren(
+    h('div', {}, h('button', { class: 'btn small', onclick: () => { teamOpen = null; renderShell(); } }, 'Voltar para a equipe')),
+    h(
+      'div',
+      { class: 'grid g2-1' },
+      form,
+      h(
+        'div',
+        { class: 'grid', style: 'align-content:start' },
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Senha')), m.created_here ? [h('p', { class: 'muted small', style: 'margin-bottom:12px' }, 'Use se a pessoa esqueceu a senha ou trocou de celular.'), pass.el, passBox, h('div', { class: 'actions' }, reset)] : h('p', { class: 'muted small' }, 'Essa pessoa usa a conta que ela mesma criou no UniHealth. Só ela pode trocar a senha.')),
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'Remover')), h('p', { class: 'muted small', style: 'margin-bottom:12px' }, 'Tira o acesso ao painel. A conta no app continua existindo.'), h('div', { class: 'row', style: 'gap:8px' }, remove, h('button', { class: 'btn', onclick: () => { histUser = m.user_id; location.hash = '/historico'; } }, 'Ver o que mudou'))),
+      ),
+    ),
+  );
+}
+
+async function viewTeam(body) {
+  if (teamOpen === 'novo') return newMember(body);
+  const list = await rpc('admin_team');
+  const open = teamOpen && list.find((m) => m.user_id === teamOpen);
+  if (open) return editMember(body, open);
+  const summary = (perms) => AREAS.filter(([k]) => perms[k]).map(([k, label]) => `${label}${perms[k] === 'editar' ? ' (edita)' : ''}`).join(', ') || 'Nada liberado';
+  body.replaceChildren(
+    h(
+      'div',
+      { class: 'grid g4' },
+      list.map((m) =>
+        h(
+          'button',
+          { class: `shortcut${m.active ? '' : ' off'}`, onclick: () => { teamOpen = m.user_id; renderShell(); } },
+          h('div', { class: 'row1' }, h('h2', { class: 'uname' }, m.name), m.active ? null : h('span', { class: 'tag grey' }, 'pausado')),
+          h('span', { class: 'dot' }, m.must_change || !m.mfa ? 'Ainda não concluiu o primeiro acesso' : `${num(m.changes_30d)} alteração(ões) em 30 dias`),
+          h('span', { class: 'desc break' }, m.email),
+          h('span', { class: 'desc' }, summary(m.perms)),
+        ),
+      ),
+      h('button', { class: 'add-tile', onclick: () => { teamOpen = 'novo'; renderShell(); } }, icon('plus'), 'Nova pessoa'),
+    ),
+    h('p', { class: 'muted small' }, 'O que a equipe salva em alimentos e exercícios vale para todo mundo no app. Em Histórico você vê e desfaz cada alteração.'),
+  );
+}
+
+// ---------- histórico do catálogo ----------
+
+let histUser = null;
+const HIST_LABELS = {
+  name: 'Nome', category: 'Categoria', kcal: 'Calorias', protein: 'Proteína', fat: 'Gordura', carbs: 'Carboidrato', fiber: 'Fibra', sodium: 'Sódio', source: 'Fonte',
+  measure_label: 'Medida', measure_g: 'Gramas da medida', aliases: 'Apelidos', popular: 'Popular', active: 'Ativo', muscle_group: 'Grupo', unit: 'Unidade', muscles: 'Músculos principais',
+  secondary: 'Músculos secundários', region: 'Região', photo_folder: 'Pasta da foto', photo_id: 'Foto', photo_count: 'Quantidade de fotos',
+};
+const HIST_ERRORS = { mudou_depois: 'Esse item mudou de novo depois. Desfaça primeiro a alteração mais nova.', ja_desfeito: 'Essa alteração já foi desfeita.' };
+const histValue = (v) => (v === null || v === undefined || v === '' ? 'vazio' : v === true ? 'sim' : v === false ? 'não' : Array.isArray(v) ? v.join(', ') || 'vazio' : typeof v === 'number' ? nf.format(v) : String(v));
+
+async function viewHistory(body) {
+  const [team, first] = await Promise.all([rpc('admin_team'), rpc('admin_catalog_history', { p_user: histUser, p_before: null })]);
+  const who = h('select', { 'aria-label': 'Pessoa', style: 'width:auto;background:#fff' }, h('option', { value: '' }, 'Todas as pessoas'), team.map((m) => h('option', { value: m.user_id, selected: m.user_id === histUser }, m.name)));
+  who.addEventListener('change', () => {
+    histUser = who.value || null;
+    renderShell();
+  });
+  const items = h('div', { class: 'items' });
+  const more = h('button', { class: 'btn' }, 'Ver mais antigas');
+  const row = (c) => {
+    const undo = c.undone_at ? null : h('button', { class: 'btn small' }, c.action === 'criou' ? 'Desativar item' : 'Desfazer');
+    undo?.addEventListener('click', async () => {
+      if (!confirm(c.action === 'criou' ? `Desativar "${c.label}"? Some do app para todo mundo.` : `Voltar "${c.label}" ao que era antes desta alteração? Vale para todo mundo.`)) return;
+      undo.disabled = true;
+      try {
+        await rpc('admin_catalog_undo', { p_id: c.id });
+        Object.assign(cache, { overview: null, foods: null, exercises: null });
+        toast('Desfeito');
+        renderShell();
+      } catch (e) {
+        toast(HIST_ERRORS[e?.message] ?? errText(e), true);
+        undo.disabled = false;
+      }
+    });
+    return h(
+      'article',
+      { class: `item${c.undone_at ? ' resolved' : ''}` },
+      h('div', { class: 'head' }, h('b', {}, c.label), h('span', { class: 'tag grey' }, c.area === 'alimentos' ? 'alimento' : 'exercício'), c.undone_at ? h('span', { class: 'tag line' }, 'desfeito') : null, h('span', { class: 'muted small' }, `${c.by} ${c.action} em ${when(c.created_at)}`)),
+      c.action === 'alterou' ? h('ul', { class: 'plain', style: 'gap:4px' }, Object.keys(c.new).map((k) => h('li', { class: 'break' }, h('span', { class: 'muted' }, `${HIST_LABELS[k] ?? k}: `), h('s', {}, histValue(c.old?.[k])), ' → ', h('b', {}, histValue(c.new[k]))))) : null,
+      undo ? h('div', { class: 'acts' }, undo) : null,
+    );
+  };
+  let last = null;
+  const add = (rows) => {
+    items.append(...rows.map(row));
+    last = rows.at(-1)?.id ?? last;
+    more.style.display = rows.length < 60 ? 'none' : '';
+  };
+  more.addEventListener('click', async () => {
+    more.disabled = true;
+    try {
+      add(await rpc('admin_catalog_history', { p_user: histUser, p_before: last }));
+    } catch (e) {
+      toast(errText(e), true);
+    }
+    more.disabled = false;
+  });
+  add(first);
+  body.replaceChildren(h('div', { class: 'row' }, who), first.length ? items : empty('Nenhuma alteração ainda', 'O registro começou em 20/12/2026. Tudo o que for salvo em alimentos e exercícios aparece aqui.'), h('div', { class: 'center' }, more));
+}
+
+/** Quem só pode ver abre a ficha com os campos travados. */
+function lockForm(form, area) {
+  if (can(area, true)) return form;
+  form.querySelectorAll('input, select, textarea, button').forEach((x) => { x.disabled = true; });
+  form.querySelector('.actions')?.replaceChildren(h('span', { class: 'muted small' }, 'Você pode ver, mas não editar.'));
+  return form;
+}
+
 // ---------- alimentos ----------
 
 const FOOD_COLS = 'id,name,category,kcal,protein,fat,carbs,fiber,sodium,source,measure_label,measure_g,aliases,popular,active,updated_at';
@@ -1687,14 +2054,14 @@ async function viewFoods(body) {
     current = f?.id ?? null;
     render();
     panel.replaceChildren(
-      foodForm(f, (saved) => {
+      lockForm(foodForm(f, (saved) => {
         const i = cache.foods.findIndex((x) => x.id === saved.id);
         if (i >= 0) cache.foods[i] = saved;
         else cache.foods.push(saved);
         cache.overview = null;
         toast('Alimento salvo');
         edit(saved);
-      }),
+      }), 'alimentos'),
     );
     panel.scrollIntoView({ block: 'nearest' });
   };
@@ -1823,14 +2190,14 @@ async function viewExercises(body) {
     current = x?.name ?? null;
     render();
     panel.replaceChildren(
-      exerciseForm(x, (saved) => {
+      lockForm(exerciseForm(x, (saved) => {
         const i = cache.exercises.findIndex((y) => y.name === saved.name);
         if (i >= 0) cache.exercises[i] = saved;
         else cache.exercises.push(saved);
         cache.overview = null;
         toast('Exercício salvo');
         edit(saved);
-      }),
+      }), 'exercicios'),
     );
     panel.scrollIntoView({ block: 'nearest' });
   };
@@ -1842,7 +2209,7 @@ async function viewExercises(body) {
       h(
         'div',
         {},
-        h('div', { class: 'toolbar' }, searchEl, h('button', { class: 'btn dark', onclick: () => edit(null) }, icon('plus', 18), 'Novo')),
+        h('div', { class: 'toolbar' }, searchEl, can('exercicios', true) ? h('button', { class: 'btn dark', onclick: () => edit(null) }, icon('plus', 18), 'Novo') : null),
         h('div', { class: 'toolbar' }, group, h('label', { class: 'check' }, noPhoto, 'Só sem foto'), h('label', { class: 'check' }, showOff, 'Desativados'), h('span', { style: 'margin-left:auto' }, count)),
         list,
       ),
@@ -2022,7 +2389,7 @@ async function viewMisses(body) {
             {},
             rows.map((a) => {
               const cell = h('td', {});
-              cell.append(
+              if (can('alimentos', true)) cell.append(
                 h(
                   'div',
                   { class: 'row', style: 'gap:6px' },

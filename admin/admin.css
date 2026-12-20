@@ -334,6 +334,11 @@ table.muscles td:first-child, table.muscles th:first-child { text-align: left; }
 .plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; font-size: 14px; }
 .plain .msgtext { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* equipe */
+.member .add-tile, .member .admin-only { display: none; }
+table.perms td { vertical-align: middle; }
+table.perms td input { min-width: 0; width: 20px; height: 20px; padding: 0; }
+
 /* mensagens */
 .msg:empty { display: none; }
 .msg { padding: 10px 14px; border-radius: var(--r-md); font-size: 14px; margin-top: 12px; }
