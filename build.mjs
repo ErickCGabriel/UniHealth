@@ -322,6 +322,7 @@ page({
     </div>
     <h2>O que pode ficar</h2>
     <p>Mensagens de feedback e relatórios de erro que você enviou ficam guardados por até 12 meses, sem ligação com a conta. Mantemos só o que a lei obrigar.</p>
+    <p>Se você assinou algum plano, guardamos apenas o valor, a data, a loja, o número da transação, o plano e o parceiro que indicou, se houver, de cada pagamento, sem ligação com a sua conta, por até 5 anos, para cumprir obrigações fiscais. Depois disso, eles também são apagados.</p>
     <p>Mais detalhes na <a href="/privacidade.html">Política de Privacidade</a>.</p>
   </div>
 </div>`,
