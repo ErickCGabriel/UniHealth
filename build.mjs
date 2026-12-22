@@ -377,6 +377,7 @@ page({
     <div class="box accent" id="inv-box" hidden>
       <p class="invite-label" id="inv-label"></p>
       <p class="invite-code" id="inv-code"></p>
+      <button class="btn btn-ghost" type="button" id="inv-copy">Copiar código</button>
     </div>
     <div class="cta">
       <a class="btn btn-primary" id="inv-open" href="/">Abrir no UniHealth</a>
@@ -384,8 +385,8 @@ page({
     <h2>Ainda não tem o app?</h2>
     <p>O UniHealth é grátis no iPhone e no Android. Depois de instalar, toque de novo no link do convite<span id="inv-hint"></span>.</p>
     <div class="cta">
-      <a class="btn btn-ghost" href="${APP_STORE}">Baixar para iPhone</a>
-      <a class="btn btn-ghost" href="${PLAY_STORE}">Baixar para Android</a>
+      <a class="btn btn-ghost" id="inv-ios" href="${APP_STORE}">Baixar para iPhone</a>
+      <a class="btn btn-ghost" id="inv-android" href="${PLAY_STORE}">Baixar para Android</a>
     </div>
   </div>
 </div>`,
@@ -399,6 +400,10 @@ page({
   var $ = function (id) { return document.getElementById(id); };
   var ua = navigator.userAgent;
   var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var android = /Android/i.test(ua);
+  // Só o botão da loja do aparelho (no computador, os dois).
+  if (ios) $('inv-android').style.display = 'none';
+  if (android) $('inv-ios').style.display = 'none';
   var path = '';
   if (/^[A-Z0-9]{4,12}$/.test(g)) {
     path = 'social/convite/' + g;
@@ -441,10 +446,13 @@ page({
       showName(name);
     }).catch(function () {});
   } else if (/^[A-Z0-9]{6,10}$/.test(ind)) {
+    // No iPhone a indicação não dá Plus (regra da Apple): a página não promete nada lá.
     path = 'indicar/' + ind;
     $('inv-kind').textContent = 'Indicação';
-    $('inv-title').textContent = 'Ganhe 7 dias de Plus';
-    $('inv-text').textContent = 'Crie sua conta no UniHealth com este código e use o app em 3 dias diferentes: você e quem te indicou ganham 7 dias de Plus.';
+    $('inv-title').textContent = ios ? 'Bora treinar junto?' : 'Ganhe 7 dias de Plus';
+    $('inv-text').textContent = ios
+      ? 'Crie sua conta no UniHealth e use este código para avisar quem te convidou.'
+      : 'Crie sua conta no UniHealth com este código e use o app em 3 dias diferentes: você e quem te indicou ganham 7 dias de Plus.';
     $('inv-label').textContent = 'Código de indicação';
     $('inv-code').textContent = ind;
     $('inv-hint').textContent = ' ou digite o código em Perfil, Indicar';
@@ -459,11 +467,21 @@ page({
   }
   if (!path) return;
   $('inv-box').hidden = false;
-  var href = /Android/i.test(ua)
+  $('inv-copy').onclick = function () {
+    var btn = this, code = $('inv-code').textContent;
+    var done = function () { btn.textContent = 'Código copiado'; };
+    var pick = function () { // navegador sem acesso: deixa o código selecionado para copiar
+      var r = document.createRange(); r.selectNodeContents($('inv-code'));
+      var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, pick); else pick();
+  };
+  var href = android
     ? 'intent://' + path + '#Intent;scheme=unihealth;package=com.erickgabriel.unihealth;end'
     : 'unihealth://' + path;
   $('inv-open').href = href;
-  if (/Android|iPhone|iPad/i.test(ua)) setTimeout(function () { location.href = href; }, 300);
+  // No iPhone com o app 1.5 o link já abre o app sozinho; sem o app, tentar abrir daria uma tela de erro do Safari.
+  if (android) setTimeout(function () { location.href = href; }, 300);
 })();`,
 });
 

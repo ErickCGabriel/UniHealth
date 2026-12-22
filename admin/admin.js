@@ -535,6 +535,7 @@ const VIEWS = {
   pessoas: { admin: true, label: 'Pessoas e planos', icon: 'users', sub: () => 'Procurar contas, cortesias, limites e configurações', render: viewPeople },
   equipe: { admin: true, label: 'Equipe', icon: 'key', sub: () => 'Quem ajuda no painel e o que cada um pode fazer', render: viewTeam },
   parceiros: { label: 'Parceiros', icon: 'link', sub: () => 'Nutricionistas, personais e academias que indicam o app', render: viewPartners },
+  uso: { perm: 'inicio', label: 'Uso do app', icon: 'chart', sub: () => 'Cadastro, primeiros registros, retorno e o que leva a assinar', render: viewUsage },
   ia: { label: 'Uso de IA', icon: 'ai', sub: () => 'Chamadas e custo por dia', render: viewAI },
   feedback: { label: 'Feedback', icon: 'message', badge: (o) => o?.pending.feedback, sub: () => 'O que as pessoas mandaram pelo app', render: viewFeedback },
   erros: { label: 'Erros', icon: 'bug', badge: (o) => o?.pending.errors_7d, sub: () => 'Erros enviados pelo app, agrupados pela mensagem', render: viewErrors },
@@ -545,7 +546,7 @@ const VIEWS = {
   faltando: { label: 'Não encontrados', icon: 'missing', group: 'Catálogo', badge: (o) => o?.pending.misses, sub: () => 'Alimentos procurados que não existem no banco', render: viewMisses },
   historico: { admin: true, label: 'Histórico', icon: 'history', group: 'Catálogo', sub: () => 'Quem mudou o quê em alimentos e exercícios', render: viewHistory },
 };
-const allowedView = (id) => (VIEWS[id].admin ? isAdmin() : can(id));
+const allowedView = (id) => (VIEWS[id].admin ? isAdmin() : can(VIEWS[id].perm ?? id));
 const allowedViews = () => ['inicio', 'alimentos', 'exercicios', ...Object.keys(VIEWS)].filter(allowedView);
 const currentView = () => {
   const id = location.hash.replace(/^#\/?/, '');
@@ -1290,6 +1291,54 @@ async function viewReports(body) {
   body.replaceChildren(
     h('section', {}, h('h2', { style: 'margin:0 0 12px' }, 'Parte social'), social.length ? h('div', { class: 'items' }, social) : h('div', { class: 'card' }, empty('Nenhuma denúncia', 'Quando alguém denunciar um perfil ou post, aparece aqui.'))),
     h('section', {}, h('h2', { style: 'margin:0 0 12px' }, 'Resumos do treinador'), coach.length ? h('div', { class: 'items' }, coach) : h('div', { class: 'card' }, empty('Nenhuma denúncia de resumo'))),
+  );
+}
+
+// ---------- uso do app (1.5) ----------
+// Só ações, sem nenhum valor de saúde. Menores de 18 e quem desligou "Estatísticas de uso" não entram.
+
+const STEP_NAMES = { conta: 'Conta', nome: 'Nome', corpo: 'Idade e corpo', ciclo: 'Ciclo', saude50: 'Saúde 50+', rotina: 'Rotina', objetivo: 'Objetivo', caminho: 'Caminho', dados: 'Dados', tema: 'Tema', plano: 'Plano', convite: 'Convite' };
+const EVENT_NAMES = {
+  app_aberto: 'Abriu o app', cadastro_concluido: 'Terminou o cadastro', primeiro_registro: 'Fez o primeiro registro', treino_concluido: 'Concluiu um treino',
+  refeicao_registrada: 'Registrou uma refeição', ia_consentimento: 'Respondeu a tela de IA', ia_limite_atingido: 'Chegou ao limite da IA', social_acao: 'Usou o Social',
+  paywall_visto: 'Viu a tela de planos', assinatura_iniciada: 'Assinou', assinatura_cancelada: 'Cancelou a assinatura', codigo_parceiro_usado: 'Usou código de parceiro',
+  coach_resumo_aberto: 'Abriu um resumo do Coach', missao_concluida: 'Cumpriu missão da 1ª semana', cartao_compartilhado: 'Compartilhou ou salvou o cartão', convite_enviado: 'Enviou um convite',
+  dupla_criada: 'Começou desafio em dupla', dupla_concluida: 'Terminou desafio em dupla', meta_semana_aceita: 'Escolheu meta da semana',
+};
+const VALUE_NAMES = {
+  refeicao: 'refeição', agua: 'água', proteina: 'proteína', alimentacao: 'alimentação', agora_nao: 'agora não', no_dia: 'no dia', entrar_grupo: 'entrou em grupo', criar_desafio: 'criou desafio',
+  cutucar: 'cutucou', rotina: 'rotina própria', historico: 'histórico', evolucao: 'evolução', sequencia: 'sequência', ia: 'IA', anuncio: 'anúncio', true: 'com conta', false: 'sem conta',
+};
+
+let usageDays = 30;
+async function viewUsage(body) {
+  const d = await rpc('admin_usage', { p_days: usageDays });
+  const people = (e) => d.events[e]?.people ?? 0;
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+  const props = (event, key) => d.props.filter((p) => p.event === event && (!key || p.key === key)).map((p) => [VALUE_NAMES[p.value] ?? p.value, p.n]);
+  const r = d.retention;
+  const stat = (n, l, dark) => h('section', { class: `card${dark ? ' dark-card' : ''}` }, h('div', { class: 'stat' }, h('span', { class: 'n' }, n), h('span', { class: 'l', style: dark ? 'color:#b5b5b3' : null }, l)));
+  const bars = (title, entries, note) => h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, title)), note ? h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, note) : null, hbars(entries));
+  body.replaceChildren(
+    h('div', { class: 'row' }, seg([[7, '7 dias'], [30, '30 dias'], [90, '90 dias']], usageDays, (v) => { usageDays = v; renderShell(); }, 'Período')),
+    h('p', { class: 'muted small' }, 'Conta só maiores de 18 com "Estatísticas de uso" ligado, a partir da versão 1.5 do app.'),
+    h('div', { class: 'grid g4' },
+      stat(num(d.people), 'pessoas no período', true),
+      stat(num(people('primeiro_registro')), 'fizeram o primeiro registro'),
+      stat(pct(r.d7, r.d7_base), `voltaram no 7º dia (${num(r.d7)} de ${num(r.d7_base)})`),
+      stat(pct(r.d30, r.d30_base), `voltaram no 30º dia (${num(r.d30)} de ${num(r.d30_base)})`)),
+    h('div', { class: 'grid g2' },
+      bars('Passos do cadastro', [...d.steps.map((x) => [STEP_NAMES[x.nome] ?? x.nome, x.people]), ['Terminou', people('cadastro_concluido')]], 'Quantas pessoas concluíram cada passo. Ciclo e Saúde 50+ só aparecem para parte das pessoas.'),
+      bars('O que as pessoas fizeram', Object.entries(d.events).filter(([e]) => e !== 'cadastro_passo').map(([e, x]) => [EVENT_NAMES[e] ?? e, x.people]).sort((a, b) => b[1] - a[1]), 'Pessoas diferentes em cada ação.')),
+    h('div', { class: 'grid g2' },
+      bars('De onde abriram a tela de planos', props('paywall_visto', 'origem'), `${num(people('paywall_visto'))} viram, ${num(people('assinatura_iniciada'))} assinaram.`),
+      bars('Primeiro registro', props('primeiro_registro', 'tipo'))),
+    h('div', { class: 'grid g2' },
+      bars('Como registram a comida', props('refeicao_registrada', 'modo')),
+      bars('De onde vem o treino', props('treino_concluido', 'origem'))),
+    h('div', { class: 'grid g2' },
+      bars('Missões da primeira semana', props('missao_concluida', 'dia').sort((a, b) => a[0] - b[0]).map(([k, n]) => [`Dia ${k}`, n])),
+      bars('Metas da semana escolhidas', props('meta_semana_aceita', 'tipo'))),
   );
 }
 
