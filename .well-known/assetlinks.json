@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.erickgabriel.unihealth",
+      "sha256_cert_fingerprints": [
+        "1F:4D:E5:82:4B:8D:6A:AB:40:4E:9D:62:E8:9A:81:32:22:72:74:C3:46:66:71:D9:BA:00:4D:99:1D:29:62:3A",
+        "BB:F0:0C:E4:23:30:73:F4:48:5A:37:4C:1A:7A:7B:3F:35:DA:03:B1:D7:77:3F:EF:95:03:0B:40:8A:48:1F:D1",
+        "C5:3C:F0:5B:C4:BE:31:00:A9:F8:A2:FD:FE:F1:73:48:2A:14:02:0E:5F:42:E4:05:DD:F4:6A:69:A0:3E:73:FD"
+      ]
+    }
+  }
+]
