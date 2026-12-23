@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["62M898G792.com.erickgabriel.unihealth"],
+        "components": [{ "/": "/convite*", "comment": "Convites e códigos de indicação" }]
+      }
+    ]
+  }
+}
