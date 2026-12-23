@@ -25,6 +25,9 @@ async function loadAppFoods() {
   const json = new URL('src/data/foods-taco.json', APP).href;
   if (!js.includes("from '@/data/foods-taco.json'")) throw new Error('foods.ts mudou: revise calorias.mjs');
   js = js.replace("from '@/data/foods-taco.json'", `from '${json}' with { type: 'json' }`);
+  // 1.5: o app aplica por cima da cópia o que o painel mudou (cache do celular). Aqui não há cache: vale a cópia do app.
+  js = js.replace(/import \{ readCatalogCache \} from '@\/lib\/catalog-cache';/, 'const readCatalogCache = () => ({ rows: [] });');
+  if (/from '@\//.test(js)) throw new Error('foods.ts tem um import novo: revise calorias.mjs');
   const dir = new URL('./.cache/', import.meta.url);
   mkdirSync(dir, { recursive: true });
   const out = new URL('foods.mjs', dir);
