@@ -9,8 +9,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const legal = JSON.parse(readFileSync(new URL('../unihealth/src/data/legal.json', import.meta.url), 'utf8'));
 const EMAIL = legal.email;
 const SITE = 'https://unihealthapp.com.br';
-// Versão atual do app (aparece girada no canto do topo da página inicial).
-const VERSION = JSON.parse(readFileSync(new URL('../unihealth/app.json', import.meta.url), 'utf8')).expo.version.replace(/\.0$/, '');
+// Versão atual do app, só os dois primeiros números, que cabem no selo (aparece girada no canto do topo da página inicial).
+const VERSION = JSON.parse(readFileSync(new URL('../unihealth/app.json', import.meta.url), 'utf8')).expo.version.split('.').slice(0, 2).join('.');
 // Versão do CSS no link, para quem já visitou não ficar com o estilo antigo em cache.
 const CSS_V = createHash('sha1').update(readFileSync(new URL('./assets/style.css', import.meta.url))).digest('hex').slice(0, 8);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
