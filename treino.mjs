@@ -1,6 +1,6 @@
 // Páginas /treino/<exercicio>/, o índice /treino/ e /treino/ficha-para-iniciante/ (pedido do marketing, 24/12/2026).
 //
-// PRÉVIA: só vai para a main com o ok do Erick. Modelo liberado pelo Jurídico em 24/12/2026.
+// Publicado com o ok do Erick (24/12/2026). Modelo liberado pelo Jurídico em 24/12/2026.
 // Grupo e músculos vêm do catálogo do app (unihealth/src/data/exercise-catalog.json), pelo id do exercício.
 // Regras do texto: só execução. Nada de carga em kg, séries, diagnóstico, promessa de corpo ou prazo. Sem fotos do catálogo.
 import { readFileSync } from 'node:fs';
