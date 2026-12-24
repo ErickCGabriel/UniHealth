@@ -104,6 +104,9 @@ const EXERCICIOS = [
     slug: 'levantamento-terra',
     id: 'Barbell_Deadlift',
     nome: 'levantamento terra',
+    // O app corrige à mão os músculos deste (exercises.ts e tabela exercises, nome "Levantamento terra").
+    m: ['posteriores', 'gluteos', 'lombar'],
+    s: ['quadriceps', 'trapezio', 'antebracos', 'dorsais'],
     intro: 'No levantamento terra, você tira a barra do chão e fica em pé com ela.',
     aviso: 'Comece com carga leve e peça para o profissional de educação física acompanhar as primeiras vezes.',
     passos: [
@@ -169,7 +172,7 @@ export function buildTreino({ page, esc, SITE }) {
   const dados = EXERCICIOS.map((e) => {
     const c = catalogo.get(e.id);
     if (!c) throw new Error(`Não achei no catálogo do app: ${e.id}`);
-    return { ...e, titulo: maiuscula(e.nome), grupo: c.g, principais: musculos(c.m), auxiliares: musculos(c.s ?? []) };
+    return { ...e, titulo: maiuscula(e.nome), grupo: c.g, principais: musculos(e.m ?? c.m), auxiliares: musculos(e.s ?? c.s ?? []) };
   });
 
   const migalhas = (itens) => ({
@@ -187,7 +190,7 @@ export function buildTreino({ page, esc, SITE }) {
     page({
       file: `treino/${d.slug}/index.html`,
       title: `Como fazer ${d.nome}: passo a passo · UniHealth`,
-      description: `Como fazer ${d.nome} em 3 passos, os erros comuns e os músculos trabalhados: ${d.principais}${d.auxiliares ? ` (principal), ${d.auxiliares}` : ''}.`,
+      description: `Como fazer ${d.nome} em 3 passos, os erros comuns e os músculos trabalhados: ${d.principais}${d.auxiliares ? `. Também participam: ${d.auxiliares}` : ''}.`,
       head: cabeca(path, migalhas([['Início', '/'], ['Treino', '/treino/'], [d.titulo, path]])),
       body: `
 <div class="doc calorias">
@@ -205,7 +208,7 @@ export function buildTreino({ page, esc, SITE }) {
     <table class="tabela-nutri indice">
       <tbody>
         <tr><th scope="row">Grupo</th><td>${esc(d.grupo)}</td></tr>
-        <tr><th scope="row">Principal</th><td>${esc(maiuscula(d.principais))}</td></tr>
+        <tr><th scope="row">${d.principais.includes(',') ? 'Principais' : 'Principal'}</th><td>${esc(maiuscula(d.principais))}</td></tr>
         ${d.auxiliares ? `<tr><th scope="row">Também participam</th><td>${esc(maiuscula(d.auxiliares))}</td></tr>` : ''}
       </tbody>
     </table>
@@ -271,8 +274,8 @@ ${chamada('indice')}
     <p>A ficha é a lista dos exercícios de cada dia de treino. Ela evita chegar à academia sem saber o que fazer.</p>
     <h2>Como o app ajuda</h2>
     <ol class="steps">
-      <li>No cadastro, você conta a sua experiência, quantos dias pode treinar e o seu objetivo.</li>
-      <li>O app sugere um programa pronto de 8 semanas conforme as suas respostas. Você pode trocar por outro ou montar o seu.</li>
+      <li>Ao entrar, você conta a sua experiência, quantos dias pode treinar e o seu objetivo.</li>
+      <li>O app sugere um programa pronto de 8 semanas conforme as suas respostas no cadastro. Você pode trocar por outro ou montar o seu.</li>
       <li>Durante o treino, você marca o que fez, e o app guarda as cargas para a próxima vez.</li>
     </ol>
     <p>É um programa geral, não uma prescrição individual. Para um treino feito para você, procure um profissional de educação física.</p>
