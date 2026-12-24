@@ -46,9 +46,9 @@ const EXERCICIOS = [
     nome: 'agachamento livre',
     intro: 'O agachamento livre é feito em pé, com a barra apoiada na parte de cima das costas.',
     passos: [
-      'Apoie a barra no trapézio, nunca no pescoço. Pés mais ou menos na largura dos ombros, pontas um pouco para fora.',
-      'Desça levando o quadril para trás e para baixo, com os joelhos na direção dos pés e os calcanhares no chão.',
-      'Suba empurrando o chão com o pé inteiro. Vá só até onde você mantém a postura.',
+      'Antes de descer: barra apoiada no alto das costas, não no pescoço. Pés mais ou menos na largura dos ombros, com as pontas um pouco para fora.',
+      'Desça com controle: quadril para trás e para baixo, joelhos na direção dos pés. Vá até onde as costas continuam firmes e suba sem pressa.',
+      'Use uma carga que você controla. Se os joelhos fecham para dentro ou as costas arredondam, a carga está alta. Ajuste as travas de segurança do rack na altura certa.',
     ],
     erros: ['Joelhos fechando para dentro.', 'Calcanhares saindo do chão.', 'Costas arredondando na parte de baixo.'],
   },
