@@ -315,6 +315,16 @@ a:focus-visible, summary:focus-visible, .btn:focus-visible { outline: 2px solid 
 .tabela-nutri thead th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nevoa); border-bottom: 2px solid var(--tinta); }
 .tabela-nutri tbody th { font-weight: 500; }
 .tabela-nutri td:nth-child(2) { font-weight: 700; }
+.tabela-nutri.indice td:nth-child(2) { font-weight: 400; }
+.tabela-nutri.indice td:nth-child(3) { font-weight: 700; }
+/* No celular a tabela cabe inteira na tela, sem rolar para o lado. */
+@media (max-width: 560px) {
+  .tabela-nutri { min-width: 0; font-size: 13px; }
+  .tabela-nutri th, .tabela-nutri td { padding: 11px 4px; }
+  .tabela-nutri thead th { font-size: 10px; letter-spacing: 0; }
+  .tabela-nutri.indice { font-size: 14px; }
+  .calorias h1 { font-size: 8vw; }
+}
 .fonte { font-size: 13px; color: var(--nevoa) !important; margin-top: 28px; }
 .cta-calorias .cta { margin-top: 14px; }
 .relacionados { list-style: none; padding: 0 !important; }

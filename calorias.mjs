@@ -7,6 +7,7 @@
 // INDEXAR = false: as páginas saem com noindex até o Erick liberar (depois da 1.3 nas lojas).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { GRUPOS, NOVOS } from './calorias-alimentos.mjs';
 
 const INDEXAR = true;
 
@@ -36,9 +37,10 @@ async function loadAppFoods() {
 }
 
 // Cada página: o nome no H1, os itens da TACO (pelo nome exato da TACO) e o texto próprio.
-const ALIMENTOS = [
+const PRIMEIROS = [
   {
     slug: 'ovo',
+    grupo: 'carnes',
     nome: 'ovo',
     titulo: 'Ovo',
     taco: ['Ovo, de galinha, inteiro, cozido/10minutos', 'Ovo, de galinha, inteiro, frito'],
@@ -51,6 +53,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'pao-frances',
+    grupo: 'graos',
     nome: 'pão francês',
     titulo: 'Pão francês',
     taco: ['Pão, trigo, francês'],
@@ -62,6 +65,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'banana',
+    grupo: 'frutas',
     nome: 'banana',
     titulo: 'Banana',
     taco: ['Banana, prata, crua', 'Banana, nanica, crua'],
@@ -73,6 +77,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'arroz',
+    grupo: 'graos',
     nome: 'arroz',
     titulo: 'Arroz',
     taco: ['Arroz, tipo 1, cozido', 'Arroz, integral, cozido'],
@@ -85,6 +90,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'laranja',
+    grupo: 'frutas',
     nome: 'laranja',
     titulo: 'Laranja',
     taco: ['Laranja, pêra, crua', 'Laranja, baía, crua'],
@@ -96,6 +102,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'maca',
+    grupo: 'frutas',
     nome: 'maçã',
     titulo: 'Maçã',
     taco: ['Maçã, Fuji, com casca, crua', 'Maçã, Argentina, com casca, crua'],
@@ -107,6 +114,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'batata-doce',
+    grupo: 'legumes',
     nome: 'batata-doce',
     titulo: 'Batata-doce',
     taco: ['Batata, doce, cozida', 'Batata, doce, crua'],
@@ -120,6 +128,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'frango',
+    grupo: 'carnes',
     nome: 'frango',
     titulo: 'Frango',
     taco: ['Frango, peito, sem pele, grelhado', 'Frango, peito, sem pele, cozido'],
@@ -133,6 +142,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'feijao',
+    grupo: 'graos',
     nome: 'feijão',
     titulo: 'Feijão',
     taco: ['Feijão, carioca, cozido', 'Feijão, preto, cozido'],
@@ -144,6 +154,7 @@ const ALIMENTOS = [
   },
   {
     slug: 'aveia',
+    grupo: 'graos',
     nome: 'aveia',
     titulo: 'Aveia',
     taco: ['Aveia, flocos, crua'],
@@ -155,8 +166,13 @@ const ALIMENTOS = [
   },
 ];
 
+const ALIMENTOS = [...PRIMEIROS, ...NOVOS];
+
+// Data da última mudança nos números ou nos textos (aparece em cada página). Mudou algo aqui, mude a data.
+const ATUALIZADO = '24 de dezembro de 2026';
+
 const FONTE =
-  'Dados da Tabela Brasileira de Composição de Alimentos (TACO), 4ª ed., NEPA/UNICAMP, 2011, adaptados para medidas caseiras pelo UniHealth. Valores médios estimados. Não substitui orientação de nutricionista.';
+  'Dados por 100 g da Tabela Brasileira de Composição de Alimentos (TACO), 4ª ed., NEPA/UNICAMP, 2011. As medidas caseiras não são da TACO: usam o peso médio estimado pelo UniHealth. Valores médios estimados. Não substitui orientação de nutricionista.';
 
 const lojas = (slug) => {
   const utm = `utm_source=site&utm_campaign=calorias-${slug}`;
@@ -164,10 +180,35 @@ const lojas = (slug) => {
   return { ios: `${APP_STORE}?${apple}&${utm}`, android: `${PLAY_STORE}&${utm}` };
 };
 
+const baixar = (slug) => {
+  const l = lojas(slug);
+  return `
+    <div class="box accent cta-calorias">
+      <p><strong>Registre em 2 toques no UniHealth.</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
+      <div class="cta">
+        <a class="btn" href="${l.ios}">Baixar para iPhone</a>
+        <a class="btn" href="${l.android}">Baixar para Android</a>
+      </div>
+    </div>`;
+};
+
 export async function buildCalorias({ page, esc, SITE }) {
   const { foods, measuresFor, foodTotals } = await loadAppFoods();
   // Rótulo e gramas vêm do app (measuresFor); aqui só vira "1 unidade (50 g)" ou "100 g".
-  const medida = (m) => (m.label === '100 g' ? '100 g' : `1 ${m.label} (${m.g} g)`);
+  // Rótulo que já tem parênteses não ganha um segundo: "1 lata (350 ml)", "1 colher de sopa (ralado, 12 g)".
+  const medida = (m) => {
+    if (m.label === '100 g') return '100 g';
+    const [, nome, dentro] = m.label.match(/^(.*) \((.*)\)$/) ?? [];
+    if (nome) return dentro === `${m.g} ml` ? `1 ${m.label}` : `1 ${nome} (${dentro}, ${m.g}\u00a0g)`;
+    if (m.label === '10 uvas') return `10 unidades (${m.g}\u00a0g)`;
+    return `1 ${m.label} (${m.g}\u00a0g)`;
+  };
+  // Macros com uma casa decimal abaixo de 10 g (0,4 g não vira 0 g). As calorias usam o arredondamento do app.
+  const macro = (por100, g) => {
+    const v = ((por100 ?? 0) * g) / 100;
+    const uma = Math.round(v * 10 + 1e-9) / 10;
+    return uma < 10 ? uma : Math.round(v + 1e-9);
+  };
   const byName = new Map(foods.map((f) => [f.n, f]));
   const fmt = (n) => n.toLocaleString('pt-BR');
 
@@ -177,13 +218,34 @@ export async function buildCalorias({ page, esc, SITE }) {
       const f = byName.get(n);
       if (!f) throw new Error(`Não achei na TACO do app: ${n}`);
       if (f.s) throw new Error(`${n} não é da TACO`);
-      // Medida caseira de 100 g repete a linha "100 g" (ex.: bife/filé médio do frango): sai da página.
-      const linhas = measuresFor(f).filter((m) => m.label === '100 g' || m.g !== 100).map((m) => ({ medida: medida(m), g: m.g, ...foodTotals(f, m.g) }));
+      // Medida caseira de 100 g repete a linha "100 g" (ex.: bife/filé médio do frango) e sai da página,
+      // a não ser que seja a única: aí ela dá nome à linha ("1 unidade média (100 g)").
+      const todas = measuresFor(f);
+      const outras = todas.filter((m) => m.g !== 100);
+      const medidas = outras.length ? [...outras, todas.at(-1)] : [todas[0]];
+      const linhas = medidas.map((m) => ({
+        medida: medida(m),
+        g: m.g,
+        kcal: foodTotals(f, m.g).kcal,
+        protein: macro(f.p, m.g),
+        carbs: macro(f.cb, m.g),
+        fat: macro(f.f, m.g),
+      }));
       return { nome: f.n, rotulo: a.rotulos?.[n] ?? f.n, linhas, comparar: (a.comparar ?? []).includes(n) };
     });
+    if (itens[0].linhas[0].medida === '100 g') throw new Error(`${a.slug} não tem medida caseira`);
     return { ...a, itens };
   });
   const porSlug = new Map(dados.map((d) => [d.slug, d]));
+  if (porSlug.size !== dados.length) throw new Error('Há alimentos com o mesmo endereço');
+  // Sem "rel" escrito à mão, a página indica os três seguintes do mesmo grupo (em círculo: toda página recebe links).
+  const relacionados = (d) => {
+    if (d.rel) return d.rel;
+    const grupo = dados.filter((x) => x.grupo === d.grupo);
+    const i = grupo.indexOf(d);
+    return [1, 2, 3].map((n) => grupo[(i + n) % grupo.length].slug);
+  };
+  const tem = (t) => (t.medida.startsWith('1 ') ? 'tem' : 'têm');
   // A primeira medida do primeiro item é a "porção típica" (resposta curta e índice).
   const tipica = (d) => ({ item: d.itens[0].nome, ...d.itens[0].linhas[0] });
 
@@ -201,7 +263,7 @@ export async function buildCalorias({ page, esc, SITE }) {
   for (const d of dados) {
     const t = tipica(d);
     const pergunta = `Quantas calorias tem ${d.nome}?`;
-    const resposta = `${t.medida} de ${d.nome} (${t.item}, na TACO) tem cerca de ${t.kcal} kcal, ${t.protein} g de proteína, ${t.carbs} g de carboidrato e ${t.fat} g de gordura.`;
+    const resposta = `${t.medida} de ${d.nome} (${t.item}, na TACO) ${tem(t)} cerca de ${t.kcal} kcal, ${fmt(t.protein)} g de proteína, ${fmt(t.carbs)} g de carboidrato e ${fmt(t.fat)} g de gordura.`;
     const url = `${SITE}/calorias/${d.slug}/`;
     const ld = [
       {
@@ -219,11 +281,10 @@ export async function buildCalorias({ page, esc, SITE }) {
         ],
       },
     ];
-    const l = lojas(d.slug);
     page({
       file: `calorias/${d.slug}/index.html`,
       title: `Calorias de ${d.nome}: tabela por medida caseira · UniHealth`,
-      description: `${t.medida} de ${d.nome} tem cerca de ${t.kcal} kcal. Veja calorias, proteína, carboidrato e gordura por medida caseira, com dados da tabela TACO.`,
+      description: `${t.medida} de ${d.nome} ${tem(t)} cerca de ${t.kcal} kcal. Veja calorias, proteína, carboidrato e gordura por medida caseira, com dados da tabela TACO.`,
       noindex: !INDEXAR,
       head: `<link rel="canonical" href="${url}">\n${ld.map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n')}`,
       body: `
@@ -234,19 +295,12 @@ export async function buildCalorias({ page, esc, SITE }) {
     <p class="updated">${esc(resposta)}</p>
     ${d.texto.map((p) => `<p>${esc(p)}</p>`).join('\n    ')}
     ${d.itens.map(tabela).join('\n')}
-    <p class="fonte">${esc(FONTE)}</p>
-
-    <div class="box accent cta-calorias">
-      <p><strong>Registre em 2 toques no UniHealth.</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
-      <div class="cta">
-        <a class="btn" href="${l.ios}">Baixar para iPhone</a>
-        <a class="btn" href="${l.android}">Baixar para Android</a>
-      </div>
-    </div>
+    <p class="fonte">${esc(FONTE)} Atualizado em ${ATUALIZADO}.</p>
+${baixar(d.slug)}
 
     <h2>Veja também</h2>
     <ul class="relacionados">
-      ${d.rel.map((s) => `<li><a href="/calorias/${s}/">Calorias de ${esc(porSlug.get(s).nome)}</a></li>`).join('\n      ')}
+      ${relacionados(d).map((s) => `<li><a href="/calorias/${s}/">Calorias de ${esc(porSlug.get(s).nome)}</a></li>`).join('\n      ')}
       <li><a href="/calorias/">Todos os alimentos</a></li>
     </ul>
   </div>
@@ -273,11 +327,16 @@ export async function buildCalorias({ page, esc, SITE }) {
     <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <span aria-current="page">Calorias</span></nav>
     <h1>Calorias dos alimentos</h1>
     <p class="updated">Por medida caseira, com dados da tabela TACO</p>
+${baixar('indice')}
+    ${GRUPOS.map(
+      ([id, nome]) => `
+    <h2 id="${id}">${esc(nome)}</h2>
     <div class="tabela-wrap">
-      <table class="tabela-nutri">
+      <table class="tabela-nutri indice">
         <thead><tr><th scope="col">Alimento</th><th scope="col">Medida</th><th scope="col">kcal</th></tr></thead>
         <tbody>
           ${dados
+            .filter((d) => d.grupo === id)
             .map((d) => {
               const t = tipica(d);
               return `<tr><th scope="row"><a href="/calorias/${d.slug}/">${esc(d.titulo)}</a></th><td>${esc(t.medida)}</td><td>${fmt(t.kcal)}</td></tr>`;
@@ -285,8 +344,9 @@ export async function buildCalorias({ page, esc, SITE }) {
             .join('\n          ')}
         </tbody>
       </table>
-    </div>
-    <p class="fonte">${esc(FONTE)}</p>
+    </div>`,
+    ).join('\n')}
+    <p class="fonte">${esc(FONTE)} Atualizado em ${ATUALIZADO}.</p>
   </div>
 </div>`,
   });
