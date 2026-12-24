@@ -174,17 +174,17 @@ const ATUALIZADO = '24 de dezembro de 2026';
 const FONTE =
   'Dados por 100 g da Tabela Brasileira de Composição de Alimentos (TACO), 4ª ed., NEPA/UNICAMP, 2011. As medidas caseiras não são da TACO: usam o peso médio estimado pelo UniHealth. Valores médios estimados. Não substitui orientação de nutricionista.';
 
-const lojas = (slug) => {
-  const utm = `utm_source=site&utm_campaign=calorias-${slug}`;
-  const apple = `${APP_STORE_PT ? `pt=${APP_STORE_PT}&` : ''}ct=site-calorias-${slug}&mt=8`;
+const lojas = (slug, origem) => {
+  const utm = `utm_source=site&utm_campaign=${origem}-${slug}`;
+  const apple = `${APP_STORE_PT ? `pt=${APP_STORE_PT}&` : ''}ct=site-${origem}-${slug}&mt=8`;
   return { ios: `${APP_STORE}?${apple}&${utm}`, android: `${PLAY_STORE}&${utm}` };
 };
 
-const baixar = (slug) => {
-  const l = lojas(slug);
+export const baixar = (slug, { origem = 'calorias', titulo = 'Registre em 2 toques no UniHealth.' } = {}) => {
+  const l = lojas(slug, origem);
   return `
     <div class="box accent cta-calorias">
-      <p><strong>Registre em 2 toques no UniHealth.</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
+      <p><strong>${titulo}</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
       <div class="cta">
         <a class="btn" href="${l.ios}">Baixar para iPhone</a>
         <a class="btn" href="${l.android}">Baixar para Android</a>

@@ -4,6 +4,7 @@
 // Uso: node build.mjs
 import { createHash } from 'node:crypto';
 import { buildCalorias } from './calorias.mjs';
+import { buildTreino } from './treino.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const legal = JSON.parse(readFileSync(new URL('../unihealth/src/data/legal.json', import.meta.url), 'utf8'));
@@ -497,6 +498,7 @@ page({
 
 // ---------- Calorias dos alimentos (/calorias/), em calorias.mjs ----------
 await buildCalorias({ page, esc, SITE });
+buildTreino({ page, esc, SITE });
 
 // ---------- sitemap.xml ----------
 writeFileSync(
