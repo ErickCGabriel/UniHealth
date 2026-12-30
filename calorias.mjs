@@ -249,6 +249,20 @@ export async function buildCalorias({ page, esc, SITE }) {
   // A primeira medida do primeiro item é a "porção típica" (resposta curta e índice).
   const tipica = (d) => ({ item: d.itens[0].nome, ...d.itens[0].linhas[0] });
 
+  // Título com a resposta: "Kiwi: quantas calorias tem? Cerca de 38 kcal por unidade". A marca só entra se couber (70).
+  const titulo = (d, t) => {
+    const nome = t.medida.replace(/ \([^)]*\)$/, '');
+    const por = nome.startsWith('1 ') ? `por ${nome.slice(2)}` : `em ${nome}`;
+    const texto = `${d.titulo}: quantas calorias tem? Cerca de ${fmt(t.kcal)} kcal ${por}`;
+    return `${texto} · UniHealth`.length <= 70 ? `${texto} · UniHealth` : texto;
+  };
+
+  // "1 unidade de kiwi (75 g)"; a clara não vira "1 clara de clara de ovo".
+  const porcao = (d, t) => {
+    const [, nome, gramas] = t.medida.match(/^(.*?)( \(.*\))$/);
+    return `${d.nome.startsWith(nome.slice(2)) ? `1 ${d.nome}` : `${nome} de ${d.nome}`}${gramas}`;
+  };
+
   const tabela = (it) => `
     ${it.comparar ? `<h3>Para comparar: ${esc(it.rotulo)}</h3>` : `<h2>${esc(it.rotulo)}</h2>`}
     <div class="tabela-wrap">
@@ -283,8 +297,8 @@ export async function buildCalorias({ page, esc, SITE }) {
     ];
     page({
       file: `calorias/${d.slug}/index.html`,
-      title: `Calorias de ${d.nome}: tabela por medida caseira · UniHealth`,
-      description: `${t.medida} de ${d.nome} ${tem(t)} cerca de ${t.kcal} kcal. Veja calorias, proteína, carboidrato e gordura por medida caseira, com dados da tabela TACO.`,
+      title: titulo(d, t),
+      description: `${porcao(d, t)} ${tem(t)} cerca de ${t.kcal} kcal. Tabela por medida caseira com base na TACO. Valores estimados.`,
       noindex: !INDEXAR,
       head: `<link rel="canonical" href="${url}">\n${ld.map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n')}`,
       body: `
