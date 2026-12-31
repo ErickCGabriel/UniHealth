@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { GRUPOS, NOVOS } from './calorias-alimentos.mjs';
+import { buildRefeicoes, refeicoesCom } from './calorias-refeicoes.mjs';
 
 const INDEXAR = true;
 
@@ -306,7 +307,7 @@ export async function buildCalorias({ page, esc, SITE }) {
   <div class="wrap">
     <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <a href="/calorias/">Calorias</a> / <span aria-current="page">${esc(d.titulo)}</span></nav>
     <h1>${esc(pergunta)}</h1>
-    <p class="updated">${esc(resposta)}</p>
+    <p class="updated">${esc(resposta)}</p>${d.ingles ? `\n    <p lang="en">${esc(d.ingles(t))}</p>` : ''}
     ${d.texto.map((p) => `<p>${esc(p)}</p>`).join('\n    ')}
     ${d.itens.map(tabela).join('\n')}
     <p class="fonte">${esc(FONTE)} Atualizado em ${ATUALIZADO}.</p>
@@ -315,6 +316,7 @@ ${baixar(d.slug)}
     <h2>Veja também</h2>
     <ul class="relacionados">
       ${relacionados(d).map((s) => `<li><a href="/calorias/${s}/">Calorias de ${esc(porSlug.get(s).nome)}</a></li>`).join('\n      ')}
+      ${refeicoesCom(d.slug).map((r) => `<li><a href="/calorias/refeicoes/${r.slug}/">Calorias: ${esc(r.titulo.charAt(0).toLowerCase() + r.titulo.slice(1))}</a></li>`).join('\n      ')}
       <li><a href="/calorias/">Todos os alimentos</a></li>
     </ul>
   </div>
@@ -341,6 +343,7 @@ ${baixar(d.slug)}
     <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <span aria-current="page">Calorias</span></nav>
     <h1>Calorias dos alimentos</h1>
     <p class="updated">Por medida caseira, com dados da tabela TACO</p>
+    <p><a href="/calorias/refeicoes/">Veja também as calorias de refeições prontas</a>, como arroz, feijão e bife, pão com ovo e tapioca com queijo.</p>
 ${baixar('indice')}
     ${GRUPOS.map(
       ([id, nome]) => `
@@ -364,6 +367,8 @@ ${baixar('indice')}
   </div>
 </div>`,
   });
+
+  buildRefeicoes({ page, esc, SITE, byName, measuresFor, foodTotals, macro, fmt, baixar, FONTE });
 
   // Para conferência: todos os valores num JSON fora do site publicado.
   writeFileSync(new URL('./.cache/calorias-valores.json', import.meta.url), JSON.stringify(dados.map(({ slug, itens }) => ({ slug, itens })), null, 2));

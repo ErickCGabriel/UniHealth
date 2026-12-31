@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de 1RM: carga máxima estimada · UniHealth</title>
+<meta name="description" content="Digite a carga e as repetições e veja a carga máxima estimada (1RM) pela fórmula de Epley. Grátis, sem cadastro.">
+<meta name="theme-color" content="#e8e8e5">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Calculadora de 1RM: carga máxima estimada · UniHealth">
+<meta property="og:description" content="Digite a carga e as repetições e veja a carga máxima estimada (1RM) pela fórmula de Epley. Grátis, sem cadastro.">
+<meta property="og:image" content="https://unihealthapp.com.br/assets/icon.png">
+<meta property="og:url" content="https://unihealthapp.com.br/treino/calculadora-1rm/">
+<link rel="canonical" href="https://unihealthapp.com.br/treino/calculadora-1rm/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Início","item":"https://unihealthapp.com.br/"},{"@type":"ListItem","position":2,"name":"Treino","item":"https://unihealthapp.com.br/treino/"},{"@type":"ListItem","position":3,"name":"Calculadora de 1RM","item":"https://unihealthapp.com.br/treino/calculadora-1rm/"}]}</script>
+<style>
+.rm-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:24px 0}
+.rm-campos label{display:grid;gap:6px;font-weight:600}
+.rm-campos input{font:inherit;font-size:22px;padding:12px 14px;min-height:52px;width:100%;border:1px solid var(--tinta);background:var(--branco);color:var(--tinta);border-radius:0}
+.rm-valor{font-size:clamp(34px,8vw,56px);font-weight:800;line-height:1.1;margin:0}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=JetBrains+Mono:wght@500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css?v=6d05cf20">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.png" alt="">UniHealth</a>
+    <nav class="nav-links" aria-label="Principal">
+      <a href="/#recursos" class="hide-sm">Recursos</a>
+      <a href="/#planos" class="hide-sm">Planos</a>
+      <a href="/suporte.html">Suporte</a>
+      <a href="/privacidade.html" class="hide-sm">Privacidade</a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="doc calorias">
+  <div class="wrap">
+    <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <a href="/treino/">Treino</a> / <span aria-current="page">Calculadora de 1RM</span></nav>
+    <h1>Calculadora de carga máxima estimada (1RM)</h1>
+    <p class="updated">1RM é a maior carga que você levantaria uma única vez. Aqui ela é estimada, sem precisar tentar.</p>
+    <p><strong>Estimativa, não é teste de carga máxima.</strong> Não indicado para menores de 18 anos.</p>
+    <div class="rm-campos">
+      <label for="rm-kg">Carga usada (kg)<input id="rm-kg" inputmode="decimal" autocomplete="off" placeholder="60"></label>
+      <label for="rm-reps">Repetições completas (1 a 12)<input id="rm-reps" inputmode="numeric" autocomplete="off" placeholder="8"></label>
+    </div>
+    <div class="box" aria-live="polite">
+      <p id="rm-texto">Preencha a carga e as repetições da sua última série.</p>
+      <p class="rm-valor" id="rm-valor" hidden></p>
+    </div>
+    <div id="rm-tabela" hidden>
+      <h2>Porcentagens da carga estimada</h2>
+      <p>Referência, não é prescrição.</p>
+      <table class="tabela-nutri indice">
+        <thead><tr><th scope="col">Porcentagem</th><th scope="col">Carga estimada</th></tr></thead>
+        <tbody id="rm-linhas"></tbody>
+      </table>
+    </div>
+    <div class="box"><p>Não tente a carga máxima sem alguém dando apoio e sem orientação de um profissional de educação física. Se sentir dor, pare.</p></div>
+
+    <div class="box accent cta-calorias">
+      <p><strong>Anote séries e cargas no UniHealth.</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
+      <div class="cta">
+        <a class="btn" href="https://apps.apple.com/app/apple-store/id6821770645?pt=129599074&ct=site-treino-calculadora-1rm&mt=8&utm_source=site&utm_campaign=treino-calculadora-1rm">Baixar para iPhone</a>
+        <a class="btn" href="https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth&utm_source=site&utm_campaign=treino-calculadora-1rm">Baixar para Android</a>
+      </div>
+    </div>
+    <h2>Como a conta é feita</h2>
+    <p>A calculadora usa a fórmula de Epley: carga × (1 + repetições ÷ 30). Com 60 kg e 8 repetições, dá 60 × (1 + 8 ÷ 30) = 76 kg.</p>
+    <p>Quanto mais repetições, menos precisa fica a estimativa. Por isso a página aceita até 12. O resultado também muda com o exercício, o descanso e a execução.</p>
+    <p class="fonte">Conteúdo geral, não é prescrição individual. O que você digita fica só nesta página: nada é enviado. Atualizado em 31 de dezembro de 2026.</p>
+    <h2>Veja também</h2>
+    <ul class="relacionados">
+      <li><a href="/treino/supino-reto/">Como fazer supino reto</a></li>
+      <li><a href="/treino/agachamento-livre/">Como fazer agachamento livre</a></li>
+      <li><a href="/treino/ficha-em-branco/">Ficha de treino em branco para imprimir</a></li>
+      <li><a href="/treino/">Todos os exercícios</a></li>
+    </ul>
+  </div>
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>© 2026 Erick Cruz Gabriel · UniHealth 1.5</span>
+    <nav aria-label="Rodapé">
+      <a href="/suporte.html">Suporte</a>
+      <a href="/excluir-conta.html">Excluir conta</a>
+      <a href="/privacidade.html">Política de Privacidade</a>
+      <a href="/termos.html">Termos de Uso</a>
+      <a href="mailto:info@unihealthapp.com.br">info@unihealthapp.com.br</a>
+    </nav>
+  </div>
+</footer>
+<script>(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var kg = $('rm-kg'), reps = $('rm-reps');
+  var fmt = function (n) { return (Math.round(n * 2) / 2).toLocaleString('pt-BR') + ' kg'; };
+  var calc = function () {
+    var c = parseFloat(kg.value.replace(',', '.')), r = Number(reps.value.trim());
+    var ok = c > 0 && c <= 600 && r >= 1 && r <= 12 && r % 1 === 0;
+    $('rm-valor').hidden = $('rm-tabela').hidden = !ok;
+    if (!ok) {
+      $('rm-texto').textContent = kg.value && reps.value
+        ? 'Confira os números: carga de até 600 kg e de 1 a 12 repetições.'
+        : 'Preencha a carga e as repetições da sua última série.';
+      return;
+    }
+    var max = r === 1 ? c : c * (1 + r / 30);
+    $('rm-texto').textContent = 'Carga máxima estimada:';
+    $('rm-valor').textContent = fmt(max);
+    $('rm-linhas').innerHTML = [95, 90, 85, 80, 75, 70, 65, 60].map(function (p) {
+      return '<tr><th scope="row">' + p + '%</th><td>' + fmt(max * p / 100) + '</td></tr>';
+    }).join('');
+  };
+  kg.addEventListener('input', calc);
+  reps.addEventListener('input', calc);
+})();</script>
+</body>
+</html>

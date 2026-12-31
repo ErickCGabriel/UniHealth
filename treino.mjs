@@ -5,6 +5,8 @@
 // Regras do texto: só execução. Nada de carga em kg, séries, diagnóstico, promessa de corpo ou prazo. Sem fotos do catálogo.
 import { readFileSync } from 'node:fs';
 import { baixar } from './calorias.mjs';
+import { ATUALIZADO as HOJE, buildFerramentas } from './treino-ferramentas.mjs';
+import { NOVOS } from './treino-novos.mjs';
 
 const ATUALIZADO = '24 de dezembro de 2026';
 const catalogo = new Map(
@@ -25,6 +27,7 @@ const MUSCULOS = {
   gluteos: 'glúteos',
   posteriores: 'posteriores de coxa',
   panturrilhas: 'panturrilhas',
+  abdomen: 'abdômen',
 };
 
 const EXERCICIOS = [
@@ -169,7 +172,7 @@ export function buildTreino({ page, esc, SITE }) {
         return MUSCULOS[m];
       })
       .join(', ');
-  const dados = EXERCICIOS.map((e) => {
+  const dados = [...EXERCICIOS, ...NOVOS.map((e) => ({ ...e, data: HOJE }))].map((e) => {
     const c = catalogo.get(e.id);
     if (!c) throw new Error(`Não achei no catálogo do app: ${e.id}`);
     return { ...e, titulo: maiuscula(e.nome), grupo: c.g, principais: musculos(e.m ?? c.m), auxiliares: musculos(e.s ?? c.s ?? []) };
@@ -181,7 +184,7 @@ export function buildTreino({ page, esc, SITE }) {
     itemListElement: itens.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${path}` })),
   });
   const cabeca = (path, ld) => `<link rel="canonical" href="${SITE}${path}">\n<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
-  const chamada = (slug) => baixar(slug, { origem: 'treino', titulo: 'Anote séries e cargas no UniHealth.' });
+  const chamada = (slug, titulo = 'Anote séries e cargas no UniHealth.') => baixar(slug, { origem: 'treino', titulo });
   const aviso = `<div class="box">${AVISO.map((t) => `<p>${esc(t)}</p>`).join('')}</div>`;
 
   for (const [i, d] of dados.entries()) {
@@ -217,7 +220,7 @@ export function buildTreino({ page, esc, SITE }) {
       ${d.erros.map((p) => `<li>${esc(p)}</li>`).join('\n      ')}
     </ul>
     ${aviso}
-    <p class="fonte">Grupo e músculos do catálogo de exercícios do UniHealth. Conteúdo geral, não é prescrição individual. Atualizado em ${ATUALIZADO}.</p>
+    <p class="fonte">Grupo e músculos do catálogo de exercícios do UniHealth. Conteúdo geral, não é prescrição individual. Atualizado em ${d.data ?? ATUALIZADO}.</p>
 ${chamada(d.slug)}
 
     <h2>Veja também</h2>
@@ -253,12 +256,16 @@ ${chamada('indice')}
     <h2>Para começar</h2>
     <ul class="relacionados">
       <li><a href="/treino/ficha-para-iniciante/">Ficha de treino para iniciante</a></li>
+      <li><a href="/treino/calculadora-1rm/">Calculadora de 1RM (carga máxima estimada)</a></li>
+      <li><a href="/treino/ficha-em-branco/">Ficha em branco para imprimir (PDF)</a></li>
     </ul>
     ${aviso}
-    <p class="fonte">Atualizado em ${ATUALIZADO}.</p>
+    <p class="fonte">Atualizado em ${HOJE}.</p>
   </div>
 </div>`,
   });
+
+  buildFerramentas({ page, esc, cabeca, migalhas, chamada, aviso });
 
   page({
     file: 'treino/ficha-para-iniciante/index.html',

@@ -152,8 +152,12 @@
     };
     if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, pick); else pick();
   };
+  // Android sem o app: a Play Store entrega o código ao app na primeira abertura (1.6.1 em diante).
+  var kind = path.indexOf('social/convite/') === 0 ? 'g' : path === 'indicar/' + par ? 'p' : path.indexOf('indicar/') === 0 ? 'i' : '';
+  var ref = kind ? 'uh_' + kind + '%3D' + path.split('/').pop() : '';
+  if (ref) $('inv-android').href += '&referrer=' + ref;
   var href = android
-    ? 'intent://' + path + '#Intent;scheme=unihealth;package=com.erickgabriel.unihealth;end'
+    ? 'intent://' + path + '#Intent;scheme=unihealth;package=com.erickgabriel.unihealth;' + (ref ? 'S.market_referrer=' + ref + ';' : '') + 'end'
     : 'unihealth://' + path;
   $('inv-open').href = href;
   // No iPhone com o app 1.5 o link já abre o app sozinho; sem o app, tentar abrir daria uma tela de erro do Safari.

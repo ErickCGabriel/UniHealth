@@ -1,0 +1,151 @@
+// Segundo lote de /treino/ (pedido do marketing, 31/12/2026; modelo e avisos do Jurídico). As mesmas regras de treino.mjs.
+const LEVE = 'Comece com carga leve e peça para o profissional de educação física acompanhar as primeiras vezes.';
+
+export const NOVOS = [
+  {
+    slug: 'supino-inclinado-com-halteres',
+    id: 'Incline_Dumbbell_Press',
+    nome: 'supino inclinado com halteres',
+    intro: 'É o supino feito no banco inclinado, com um halter em cada mão.',
+    passos: [
+      'Ajuste o banco em uma inclinação baixa. Sente com os halteres apoiados nas coxas, deite e leve os dois para a altura do peito.',
+      'Empurre para cima até quase esticar os braços, com os pés no chão e as costas apoiadas.',
+      'Desça com controle até a altura do peito. Para terminar, volte os halteres para as coxas antes de levantar.',
+    ],
+    erros: ['Banco inclinado demais.', 'Bater um halter no outro lá em cima.', 'Tirar o quadril do banco.'],
+  },
+  {
+    slug: 'crucifixo',
+    id: 'Dumbbell_Flyes',
+    nome: 'crucifixo com halteres',
+    intro: 'O crucifixo é feito deitado, abrindo e fechando os braços com um halter em cada mão.',
+    passos: [
+      'Deite no banco com os halteres acima do peito, palmas uma de frente para a outra e cotovelos levemente dobrados.',
+      'Abra os braços com controle até perto da altura do peito, sem mudar a dobra dos cotovelos.',
+      'Feche os braços pelo mesmo caminho, até os halteres ficarem próximos.',
+    ],
+    erros: ['Esticar os cotovelos na descida.', 'Descer além do ponto em que você controla.', 'Transformar o movimento em supino.'],
+  },
+  {
+    slug: 'triceps-frances',
+    id: 'Standing_Dumbbell_Triceps_Extension',
+    nome: 'tríceps francês com halter',
+    intro: 'No tríceps francês, você segura um halter atrás da cabeça e estica os braços para cima.',
+    passos: [
+      'Em pé ou sentado, segure um halter com as duas mãos acima da cabeça, com os braços esticados.',
+      'Dobre só os cotovelos e desça o halter atrás da cabeça, com controle.',
+      'Estique os braços para cima, com os cotovelos apontando para a frente.',
+    ],
+    erros: ['Abrir muito os cotovelos.', 'Arquear as costas para subir.', 'Descer rápido atrás da cabeça.'],
+  },
+  {
+    slug: 'rosca-martelo',
+    id: 'Hammer_Curls',
+    nome: 'rosca martelo',
+    intro: 'A rosca martelo é a rosca com halteres feita com as palmas viradas uma para a outra.',
+    passos: [
+      'Em pé, halteres ao lado do corpo e palmas viradas para as coxas.',
+      'Dobre os cotovelos e suba os halteres sem girar as mãos.',
+      'Desça devagar, até quase esticar os braços.',
+    ],
+    erros: ['Balançar o tronco.', 'Girar as mãos no meio do caminho.', 'Levar os cotovelos para a frente.'],
+  },
+  {
+    slug: 'remada-baixa',
+    id: 'Seated_Cable_Rows',
+    nome: 'remada baixa',
+    intro: 'A remada baixa é feita sentado, puxando o cabo da polia em direção à barriga.',
+    passos: [
+      'Sente com os pés no apoio e os joelhos levemente dobrados. Segure o puxador com as costas retas.',
+      'Puxe em direção à barriga, com os cotovelos passando perto do corpo.',
+      'Volte devagar, até quase esticar os braços, sem deixar o tronco cair para a frente.',
+    ],
+    erros: ['Jogar o tronco para trás para puxar.', 'Arredondar as costas na volta.', 'Subir os ombros em direção às orelhas.'],
+  },
+  {
+    slug: 'levantamento-terra-romeno',
+    id: 'Romanian_Deadlift',
+    nome: 'levantamento terra romeno',
+    intro: 'No terra romeno, você começa em pé com a barra e desce levando o quadril para trás.',
+    aviso: LEVE,
+    passos: [
+      'Em pé, barra na frente das coxas, pés na largura do quadril e joelhos levemente dobrados.',
+      'Leve o quadril para trás e desça a barra perto das pernas, com as costas retas, até onde você controla.',
+      'Suba levando o quadril para a frente, até ficar em pé, sem inclinar o tronco para trás.',
+    ],
+    erros: ['Costas arredondando na descida.', 'Barra longe das pernas.', 'Dobrar demais os joelhos, como num agachamento.'],
+  },
+  {
+    slug: 'stiff',
+    id: 'Stiff-Legged_Barbell_Deadlift',
+    nome: 'stiff com barra',
+    intro: 'O stiff é parecido com o terra romeno, com os joelhos quase esticados do começo ao fim.',
+    aviso: LEVE,
+    passos: [
+      'Em pé, barra na frente das coxas, pés na largura do quadril e joelhos quase esticados, sem travar.',
+      'Incline o tronco levando o quadril para trás, com as costas retas e a barra perto das pernas.',
+      'Pare onde as costas ainda ficam retas e volte com controle até ficar em pé.',
+    ],
+    erros: ['Descer até o chão arredondando as costas.', 'Travar os joelhos.', 'Subir com um tranco.'],
+  },
+  {
+    slug: 'cadeira-flexora',
+    id: 'Seated_Leg_Curl',
+    nome: 'cadeira flexora',
+    intro: 'Na cadeira flexora, você dobra os joelhos sentado, puxando o apoio do aparelho para baixo.',
+    passos: [
+      'Ajuste o encosto para o joelho ficar na linha do eixo do aparelho, com o apoio perto dos tornozelos.',
+      'Dobre os joelhos puxando o apoio para baixo, com o quadril no assento.',
+      'Volte devagar, sem deixar o peso bater.',
+    ],
+    erros: ['Tirar o quadril do assento.', 'Soltar o peso na volta.', 'Usar o aparelho sem ajustar o encosto.'],
+  },
+  {
+    slug: 'panturrilha-em-pe',
+    id: 'Standing_Calf_Raises',
+    nome: 'panturrilha em pé',
+    intro: 'A panturrilha em pé é feita subindo na ponta dos pés, no aparelho ou em um degrau firme.',
+    passos: [
+      'Apoie a parte da frente dos pés na plataforma, com os calcanhares para fora e os joelhos quase esticados.',
+      'Suba na ponta dos pés até onde conseguir, com o corpo reto.',
+      'Desça devagar, até os calcanhares passarem um pouco da linha da plataforma.',
+    ],
+    erros: ['Fazer rápido, com balanço.', 'Dobrar os joelhos para ajudar.', 'Subir só até a metade.'],
+  },
+  {
+    slug: 'afundo',
+    id: 'Dumbbell_Lunges',
+    nome: 'afundo com halteres',
+    intro: 'No afundo, você dá um passo à frente e desce o corpo, com um halter em cada mão.',
+    passos: [
+      'Em pé, halteres ao lado do corpo. Dê um passo à frente, com os pés na largura do quadril.',
+      'Desça com controle, com o tronco reto e o joelho da frente na direção do pé.',
+      'Empurre o chão com o pé da frente para voltar e troque de perna.',
+    ],
+    erros: ['Dar um passo curto demais.', 'Joelho da frente fechando para dentro.', 'Pés na mesma linha, que atrapalham o equilíbrio.'],
+  },
+  {
+    slug: 'elevacao-pelvica',
+    id: 'Barbell_Hip_Thrust',
+    nome: 'elevação pélvica com barra',
+    intro: 'Na elevação pélvica, você apoia as costas em um banco e sobe o quadril com a barra em cima dele.',
+    passos: [
+      'Sente no chão com a parte de cima das costas no banco e a barra sobre o quadril, com uma proteção. Pés firmes no chão.',
+      'Suba o quadril até o tronco ficar reto, na linha dos joelhos.',
+      'Desça com controle, sem soltar a barra no chão.',
+    ],
+    erros: ['Arquear a lombar lá em cima.', 'Pés longe ou perto demais do corpo.', 'Banco solto, que escorrega.'],
+  },
+  {
+    slug: 'prancha',
+    id: 'Plank',
+    nome: 'prancha',
+    intro: 'Na prancha, você sustenta o corpo reto, apoiado nos antebraços e na ponta dos pés.',
+    passos: [
+      'Apoie os antebraços no chão, com os cotovelos embaixo dos ombros, e estique as pernas para trás.',
+      'Tire o quadril do chão e deixe o corpo em linha reta, da cabeça aos calcanhares.',
+      'Segure respirando normalmente e pare quando o quadril começar a cair.',
+    ],
+    erros: ['Deixar o quadril cair.', 'Levantar demais o quadril.', 'Prender a respiração.'],
+  },
+];

@@ -38,7 +38,10 @@ export const NOVOS = [
   a('frutas', 'uva', 'uva', ['Uva, Itália, crua', 'Uva, Rubi, crua'], ['A uva é fácil de levar e costuma ser comida aos poucos, direto do cacho.', 'Itália é a verde e Rubi é a rosada. A medida considerada é de 10 uvas, cerca de 50 g. A uva-passa é seca e tem valores bem diferentes.']),
   a('frutas', 'abacate', 'abacate', ['Abacate, cru'], ['O abacate entra em vitaminas, na torrada, na salada ou amassado com limão.', 'Ele tem mais gordura do que a maioria das frutas, e por isso mais calorias por grama. Açúcar e leite, se entrarem, somam à parte.']),
   a('frutas', 'pera', 'pera', ['Pêra, Williams, crua', 'Pêra, Park, crua'], ['A pera é comida crua, em fatias na salada ou cozida em sobremesas.', 'Williams e Park são as variedades que a TACO analisou. A unidade média considerada tem cerca de 130 g.']),
-  a('frutas', 'kiwi', 'kiwi', ['Kiwi, cru'], ['O kiwi costuma ser cortado ao meio e comido de colher, ou em rodelas na salada de frutas.', 'A unidade considerada tem cerca de 75 g, sem a casca.']),
+  a('frutas', 'kiwi', 'kiwi', ['Kiwi, cru'], ['O kiwi costuma ser cortado ao meio e comido de colher, ou em rodelas na salada de frutas.', 'A unidade considerada tem cerca de 75 g, sem a casca.'], {
+    // Muita busca em inglês chega aqui ("kiwi calories"). Frase liberada pelo Jurídico em 31/12/2026.
+    ingles: (t) => `Kiwi calories: 1 kiwi (${t.g} g) has about ${t.kcal} kcal (estimated). Source: TACO (Brazilian Food Composition Table).`,
+  }),
   a('frutas', 'goiaba', 'goiaba', ['Goiaba, vermelha, com casca, crua', 'Goiaba, branca, com casca, crua'], ['A goiaba é comida ao natural, com casca, ou usada em sucos e doces.', 'Vermelha e branca têm valores muito parecidos. A goiabada leva açúcar e tem outros valores.']),
   a('frutas', 'tangerina', 'tangerina', ['Tangerina, Poncã, crua', 'Mexerica, Rio, crua', 'Mexerica, Murcote, crua'], ['Tangerina, mexerica, bergamota ou poncã: o nome muda conforme a região do Brasil.', 'Os valores são dos gomos crus, sem casca. A Murcote tem mais calorias por grama do que a Poncã e a Rio.']),
   a('frutas', 'maracuja', 'maracujá', ['Maracujá, cru', 'Maracujá, polpa, congelada'], ['O maracujá é mais usado em sucos, mousses e molhos do que puro.', 'A tabela traz a polpa fresca e a polpa congelada. O açúcar do suco ou da mousse soma à parte.']),
