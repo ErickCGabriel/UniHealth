@@ -3,23 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UniHealth: Treino e Saúde</title>
-<meta name="description" content="Treino, alimentação, água e sono num só app, com metas feitas para o seu corpo e desafios com os amigos. Do zero ao avançado.">
+<title>UniHealth: app de treino e contador de calorias</title>
+<meta name="description" content="App grátis de treino, calorias, água e sono, em português. Anote séries e cargas, conte calorias com a tabela TACO e treine com os amigos.">
 <meta name="theme-color" content="#e8e8e5">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="UniHealth: Treino e Saúde">
-<meta property="og:description" content="Treino, alimentação, água e sono num só app, com metas feitas para o seu corpo e desafios com os amigos. Do zero ao avançado.">
+<meta property="og:title" content="UniHealth: app de treino e contador de calorias">
+<meta property="og:description" content="App grátis de treino, calorias, água e sono, em português. Anote séries e cargas, conte calorias com a tabela TACO e treine com os amigos.">
 <meta property="og:image" content="https://unihealthapp.com.br/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="https://unihealthapp.com.br/">
+<meta name="apple-itunes-app" content="app-id=6821770645">
+<link rel="canonical" href="https://unihealthapp.com.br/">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","name":"UniHealth","url":"https://unihealthapp.com.br/","inLanguage":"pt-BR"},{"@context":"https://schema.org","@type":"MobileApplication","name":"UniHealth","url":"https://unihealthapp.com.br/","image":"https://unihealthapp.com.br/assets/icon.png","applicationCategory":"HealthApplication","operatingSystem":"iOS, Android","inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"installUrl":["https://apps.apple.com/br/app/unihealth/id6821770645","https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth"]}]</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=JetBrains+Mono:wght@500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/style.css?v=6d05cf20">
+<link rel="stylesheet" href="/assets/style.css?v=a99fb131">
 </head>
 <body>
 <header class="nav">
@@ -28,8 +31,9 @@
     <nav class="nav-links" aria-label="Principal">
       <a href="/#recursos" class="hide-sm">Recursos</a>
       <a href="/#planos" class="hide-sm">Planos</a>
-      <a href="/suporte.html">Suporte</a>
-      <a href="/privacidade.html" class="hide-sm">Privacidade</a>
+      <a href="/calorias/">Calorias</a>
+      <a href="/treino/">Treino</a>
+      <a href="/baixar/" class="nav-baixar">Baixar</a>
     </nav>
   </div>
 </header>
@@ -127,6 +131,29 @@
   </div>
 </section>
 
+<section class="consulta" id="consulta">
+  <div class="wrap">
+    <div class="cabeca">
+      <h2 class="titulo">Consulte<br>de graça</h2>
+      <p>Sem baixar nada e sem cadastro: calorias por medida caseira, com base na tabela TACO, e o passo a passo dos exercícios.</p>
+    </div>
+    <div class="consulta-cols">
+      <div>
+        <h3><a href="/calorias/">Calorias dos alimentos</a></h3>
+        <ul><li><a href="/calorias/ovo/">Ovo</a></li><li><a href="/calorias/arroz/">Arroz</a></li><li><a href="/calorias/pao-frances/">Pão francês</a></li><li><a href="/calorias/banana/">Banana</a></li><li><a href="/calorias/frango/">Frango</a></li><li><a href="/calorias/tapioca/">Tapioca</a></li></ul>
+      </div>
+      <div>
+        <h3><a href="/calorias/refeicoes/">Refeições do dia a dia</a></h3>
+        <ul><li><a href="/calorias/refeicoes/pao-com-ovo/">Pão com ovo</a></li><li><a href="/calorias/refeicoes/arroz-feijao-e-bife/">Arroz, feijão e bife</a></li><li><a href="/calorias/refeicoes/prato-feito/">Prato feito</a></li><li><a href="/calorias/refeicoes/misto-quente/">Misto-quente</a></li><li><a href="/calorias/refeicoes/cuscuz-com-ovo/">Cuscuz com ovo</a></li><li><a href="/calorias/refeicoes/tapioca-com-queijo/">Tapioca com queijo</a></li><li><a href="/calorias/calculadora/">Calculadora do prato</a></li></ul>
+      </div>
+      <div>
+        <h3><a href="/treino/">Como fazer os exercícios</a></h3>
+        <ul><li><a href="/treino/supino-reto/">Supino reto</a></li><li><a href="/treino/agachamento-livre/">Agachamento livre</a></li><li><a href="/treino/elevacao-pelvica/">Elevação pélvica</a></li><li><a href="/treino/treino-push-pull-legs/">Treino push pull legs</a></li><li><a href="/treino/treino-em-casa/">Treino em casa</a></li><li><a href="/treino/calculadora-1rm/">Calculadora de 1RM</a></li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="dados">
   <div class="wrap">
     <div>
@@ -161,8 +188,13 @@
 </main>
 <footer>
   <div class="wrap">
-    <span>© 2026 Erick Cruz Gabriel · UniHealth 1.5</span>
+    <span>© 2026–2027 Erick Cruz Gabriel · UniHealth 1.5</span>
     <nav aria-label="Rodapé">
+      <a href="/baixar/">Baixar o app</a>
+      <a href="/calorias/">Calorias dos alimentos</a>
+      <a href="/calorias/refeicoes/">Calorias de refeições</a>
+      <a href="/treino/">Exercícios</a>
+      <a href="/treino/calculadora-1rm/">Calculadora de 1RM</a>
       <a href="/suporte.html">Suporte</a>
       <a href="/excluir-conta.html">Excluir conta</a>
       <a href="/privacidade.html">Política de Privacidade</a>
@@ -223,9 +255,9 @@
   }
 
   // Links das lojas com a origem: App Store em Análises → Fontes (ct) e Google Play em Aquisição (referrer com utm).
-  const ct = encodeURIComponent((utm.s || 'site').slice(0, 40));
+  const ct = encodeURIComponent((utm.s || 'site').slice(0, 30));
   const playRef = encodeURIComponent('utm_source=' + (utm.s || 'site').slice(0, 40) + '&utm_medium=' + (utm.m || 'site').slice(0, 40) + (utm.c ? '&utm_campaign=' + utm.c.slice(0, 60) : ''));
-  document.querySelectorAll('a[href^="' + STORE + '"]').forEach((a) => (a.href = STORE + '?ct=' + ct));
+  document.querySelectorAll('a[href^="' + STORE + '"]').forEach((a) => (a.href = 'https://apps.apple.com/app/apple-store/id6821770645?pt=129599074&ct=' + ct + '&mt=8'));
   document.querySelectorAll('a[href^="' + PLAY + '"]').forEach((a) => (a.href = PLAY + '&referrer=' + playRef));
   document.querySelectorAll('[data-ev]').forEach((el) => el.addEventListener('click', () => track(el.dataset.ev)));
 })();

@@ -50,9 +50,9 @@
   }
 
   // Links das lojas com a origem: App Store em Análises → Fontes (ct) e Google Play em Aquisição (referrer com utm).
-  const ct = encodeURIComponent((utm.s || 'site').slice(0, 40));
+  const ct = encodeURIComponent((utm.s || 'site').slice(0, 30));
   const playRef = encodeURIComponent('utm_source=' + (utm.s || 'site').slice(0, 40) + '&utm_medium=' + (utm.m || 'site').slice(0, 40) + (utm.c ? '&utm_campaign=' + utm.c.slice(0, 60) : ''));
-  document.querySelectorAll('a[href^="' + STORE + '"]').forEach((a) => (a.href = STORE + '?ct=' + ct));
+  document.querySelectorAll('a[href^="' + STORE + '"]').forEach((a) => (a.href = 'https://apps.apple.com/app/apple-store/id6821770645?pt=129599074&ct=' + ct + '&mt=8'));
   document.querySelectorAll('a[href^="' + PLAY + '"]').forEach((a) => (a.href = PLAY + '&referrer=' + playRef));
   document.querySelectorAll('[data-ev]').forEach((el) => el.addEventListener('click', () => track(el.dataset.ev)));
 })();

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de calorias do prato, com a tabela TACO · UniHealth</title>
+<meta name="description" content="Escolha os alimentos e as quantidades e veja a soma de calorias, proteína, carboidrato e gordura do prato. Grátis, sem cadastro.">
+<meta name="theme-color" content="#e8e8e5">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Calculadora de calorias do prato, com a tabela TACO · UniHealth">
+<meta property="og:description" content="Escolha os alimentos e as quantidades e veja a soma de calorias, proteína, carboidrato e gordura do prato. Grátis, sem cadastro.">
+<meta property="og:image" content="https://unihealthapp.com.br/assets/icon.png">
+<meta property="og:url" content="https://unihealthapp.com.br/calorias/calculadora/">
+<meta name="apple-itunes-app" content="app-id=6821770645">
+<link rel="canonical" href="https://unihealthapp.com.br/calorias/calculadora/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Início","item":"https://unihealthapp.com.br/"},{"@type":"ListItem","position":2,"name":"Calorias dos alimentos","item":"https://unihealthapp.com.br/calorias/"},{"@type":"ListItem","position":3,"name":"Calculadora","item":"https://unihealthapp.com.br/calorias/calculadora/"}]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=JetBrains+Mono:wght@500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css?v=a99fb131">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.png" alt="">UniHealth</a>
+    <nav class="nav-links" aria-label="Principal">
+      <a href="/#recursos" class="hide-sm">Recursos</a>
+      <a href="/#planos" class="hide-sm">Planos</a>
+      <a href="/calorias/">Calorias</a>
+      <a href="/treino/">Treino</a>
+      <a href="/baixar/" class="nav-baixar">Baixar</a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="doc calorias">
+  <div class="wrap">
+    <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <a href="/calorias/">Calorias</a> / <span aria-current="page">Calculadora</span></nav>
+    <h1>Calculadora de calorias do prato</h1>
+    <p class="resposta">Procure os alimentos, ajuste a quantidade e veja a soma.</p>
+    <div class="calc-busca">
+      <label for="calc-q">Procurar alimento</label>
+      <input id="calc-q" type="search" autocomplete="off" placeholder="arroz, feijão, ovo..." aria-controls="calc-lista">
+      <ul class="calc-lista" id="calc-lista" hidden></ul>
+    </div>
+    <p id="calc-vazio">Ou comece por um prato pronto: <button class="btn btn-ghost" type="button" id="calc-exemplo">Arroz, feijão e ovo</button></p>
+    <ul class="calc-itens" id="calc-itens"></ul>
+    <div class="calc-total" id="calc-total" aria-live="polite" hidden>
+      <p class="mono">Total estimado</p>
+      <p class="num" id="calc-kcal"></p>
+      <p id="calc-macros"></p>
+    </div>
+    <p>Valores estimados, com base na TACO e em medidas caseiras estimadas pelo UniHealth.</p>
+
+    <div class="box accent cta-calorias">
+      <p><strong>Quer guardar o que comeu? Anote no UniHealth.</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
+      <div class="cta">
+        <a class="btn so-ios" href="https://apps.apple.com/app/apple-store/id6821770645?pt=129599074&ct=site-calorias-calculadora&mt=8" data-loja="ios">Baixar para iPhone</a>
+        <a class="btn so-android" href="https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth&referrer=utm_source%3Dsite%26utm_medium%3Dsite%26utm_campaign%3Dcalorias-calculadora" data-loja="android">Baixar para Android</a>
+      </div>
+    </div>
+    <h2>Como a conta é feita</h2>
+    <p>Cada alimento tem os valores por 100 g da tabela TACO. A calculadora multiplica pelo peso da medida que você escolheu e soma tudo. O jeito de preparar e o tamanho da porção mudam o total.</p>
+    <p class="fonte">Dados por 100 g da Tabela Brasileira de Composição de Alimentos (TACO), 4ª ed., NEPA/UNICAMP, 2011. As medidas caseiras não são da TACO: usam o peso médio estimado pelo UniHealth. Valores médios estimados. Não substitui orientação de nutricionista. O que você escolhe fica só nesta página: nada é enviado nem guardado. Atualizado em 1º de janeiro de 2027.</p>
+    <h2>Veja também</h2>
+    <ul class="relacionados">
+      <li><a href="/calorias/refeicoes/">Calorias de refeições prontas</a></li>
+      <li><a href="/calorias/proteina/">Tabela de proteína dos alimentos</a></li>
+      <li><a href="/calorias/">Todos os alimentos</a></li>
+    </ul>
+  </div>
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>© 2026–2027 Erick Cruz Gabriel · UniHealth 1.5</span>
+    <nav aria-label="Rodapé">
+      <a href="/baixar/">Baixar o app</a>
+      <a href="/calorias/">Calorias dos alimentos</a>
+      <a href="/calorias/refeicoes/">Calorias de refeições</a>
+      <a href="/treino/">Exercícios</a>
+      <a href="/treino/calculadora-1rm/">Calculadora de 1RM</a>
+      <a href="/suporte.html">Suporte</a>
+      <a href="/excluir-conta.html">Excluir conta</a>
+      <a href="/privacidade.html">Política de Privacidade</a>
+      <a href="/termos.html">Termos de Uso</a>
+      <a href="mailto:info@unihealthapp.com.br">info@unihealthapp.com.br</a>
+    </nav>
+  </div>
+</footer>
+<script>(function () {
+  var A = [["Abacate",96,1.2,6,8.4,[["colher de sopa cheia (30 g)",30],["100 g",100]]],["Abacaxi",48,0.9,12.3,0.1,[["fatia média (75 g)",75],["100 g",100]]],["Abóbora, cabotian, cozida",48,1.4,10.8,0.7,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Abóbora, moranga, refogada",29,0.4,6,0.8,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Abobrinha, italiana, cozida",15,1.1,3,0.2,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Abobrinha, italiana, refogada",24,1.1,4.2,0.8,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Açúcar, refinado",387,0.3,99.5,0,[["colher de chá (4 g)",4],["colher de sopa (12 g)",12],["100 g",100]]],["Açúcar, mascavo",369,0.8,94.5,0.1,[["colher de chá (4 g)",4],["colher de sopa (12 g)",12],["100 g",100]]],["Água de coco",22,0,5.3,0,[["copo (200 ml)",200],["100 g",100]]],["Alcatra grelhada",241,31.9,0,11.6,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Alface, crespa, crua",11,1.3,1.7,0.2,[["prato de sobremesa (40 g)",40],["100 g",100]]],["Alface, americana, crua",9,0.6,1.7,0.1,[["prato de sobremesa (40 g)",40],["100 g",100]]],["Amêndoa",581,18.6,29.5,47.3,[["punhado (30 g)",30],["100 g",100]]],["Arroz, tipo 1, cozido",128,2.5,28.1,0.2,[["colher de sopa cheia (25 g)",25],["escumadeira cheia (90 g)",90],["100 g",100]]],["Arroz, integral, cozido",124,2.6,25.8,1,[["colher de sopa cheia (25 g)",25],["escumadeira cheia (90 g)",90],["100 g",100]]],["Aveia",394,13.9,66.6,8.5,[["colher de sopa (10 g)",10],["100 g",100]]],["Azeite de oliva",884,0,0,100,[["colher de sopa (13 g)",13],["colher de chá (4 g)",4],["100 g",100]]],["Banana, prata, crua",98,1.3,26,0.1,[["unidade média (70 g)",70],["100 g",100]]],["Banana, nanica, crua",92,1.4,23.8,0.1,[["unidade média (70 g)",70],["100 g",100]]],["Batata cozida",52,1.2,11.9,0,[["unidade média (130 g)",130],["colher de sopa cheia (30 g)",30],["100 g",100]]],["Batata, inglesa, frita",267,5,35.6,13.1,[["porção pequena (100 g)",100],["100 g",100]]],["Batata, frita, tipo chips, industrializada",543,5.6,51.2,36.6,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Batata, doce, cozida",77,0.6,18.4,0.1,[["unidade média (130 g)",130],["colher de sopa cheia (30 g)",30],["100 g",100]]],["Beterraba, cozida",32,1.3,7.2,0.1,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Beterraba, crua",49,1.9,11.1,0.1,[["colher de sopa (ralado, 12 g)",12],["100 g",100]]],["Biscoito cream cracker",432,10.1,68.7,14.4,[["unidade (7 g)",7],["100 g",100]]],["Biscoito, doce, recheado com chocolate",472,6.4,70.5,19.6,[["unidade (15 g)",15],["100 g",100]]],["Biscoito, doce, recheado com morango",471,5.7,71,19.6,[["unidade (15 g)",15],["100 g",100]]],["Porco, bisteca, grelhada",280,28.9,0,17.4,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Porco, bisteca, frita",311,33.7,0,18.5,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Bolo de chocolate",410,6.2,54.7,18.5,[["fatia média (60 g)",60],["100 g",100]]],["Bolo de milho",311,4.8,45.1,12.4,[["fatia média (60 g)",60],["100 g",100]]],["Brócolis",25,2.1,4.4,0.5,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Café sem açúcar",9,0.7,1.5,0.1,[["xícara de café (50 ml)",50],["100 g",100]]],["Caju, cru",43,1,10.3,0.3,[["unidade média (100 g)",100],["100 g",100]]],["Caju, polpa, congelada",37,0.5,9.4,0.2,[["100 g",100]]],["Caldo de cana",65,0,18.2,0,[["copo (200 ml)",200],["100 g",100]]],["Caqui",71,0.4,19.3,0.1,[["unidade média (100 g)",100],["100 g",100]]],["Carne moída",212,26.7,0,10.9,[["colher de sopa cheia (20 g)",20],["100 g",100]]],["Carne, bovina, seca, cozida",313,26.9,0,21.9,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Carne, bovina, charque, cozido",263,36.4,0,11.9,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Castanha-de-caju",570,18.5,29.1,46.3,[["punhado (30 g)",30],["100 g",100]]],["Castanha-do-pará",643,14.5,15.1,63.5,[["punhado (30 g)",30],["100 g",100]]],["Cenoura, crua",34,1.3,7.7,0.2,[["colher de sopa (ralado, 12 g)",12],["100 g",100]]],["Cenoura, cozida",30,0.8,6.7,0.2,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Cerveja",41,0.6,3.3,0,[["lata (350 ml)",350],["copo (200 ml)",200],["100 g",100]]],["Chocolate, ao leite",540,7.2,59.6,30.3,[["barra pequena (25 g)",25],["100 g",100]]],["Chocolate, meio amargo",475,4.9,62.4,29.9,[["barra pequena (25 g)",25],["100 g",100]]],["Chuchu cozido",19,0.4,4.8,0,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Ovo, de galinha, clara, cozida/10minutos",59,13.4,0,0.1,[["clara (30 g)",30],["100 g",100]]],["Ovo, de galinha, gema, cozida/10minutos",353,15.9,1.6,30.8,[["gema (17 g)",17],["100 g",100]]],["Carne, bovina, contra-filé, sem gordura, grelhado",194,35.9,0,4.5,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Carne, bovina, contra-filé, com gordura, grelhado",278,32.4,0,15.5,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Costela bovina assada",373,28.8,0,27.7,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Couve, manteiga, refogada",90,1.7,8.7,6.6,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Couve, manteiga, crua",27,2.9,4.3,0.5,[["prato de sobremesa (40 g)",40],["100 g",100]]],["Frango, coxa, sem pele, cozida",167,26.9,0,5.8,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Frango, coxa, com pele, assada",215,28.5,0.1,10.4,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Coxinha",283,9.6,34.5,11.8,[["unidade média (80 g)",80],["100 g",100]]],["Cupim assado",330,28.6,0,23,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Cuscuz, de milho, cozido com sal",113,2.2,25.3,0.7,[["fatia (100 g)",100],["colher de sopa cheia (25 g)",25],["100 g",100]]],["Cuscuz, paulista",142,2.6,22.5,4.6,[["fatia (100 g)",100],["colher de sopa cheia (25 g)",25],["100 g",100]]],["Doce de leite",306,5.5,59.5,6,[["colher de sopa (20 g)",20],["100 g",100]]],["Empada de frango",358,6.9,47.5,15.6,[["unidade média (80 g)",80],["100 g",100]]],["Farofa",406,2.1,80.3,9.1,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Feijão, carioca, cozido",76,4.8,13.6,0.5,[["concha média (140 g)",140],["colher de sopa cheia (20 g)",20],["100 g",100]]],["Feijão, preto, cozido",77,4.5,14,0.5,[["concha média (140 g)",140],["colher de sopa cheia (20 g)",20],["100 g",100]]],["Fígado bovino grelhado",225,29.9,4.2,9,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Filé-mignon grelhado",220,32.8,0,8.8,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Fraldinha cozida",338,24.2,0,26,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Frango, peito sem pele, grelhado",159,32,0,2.5,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Frango, peito sem pele, cozido",163,31.5,0,3.2,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Goiaba, vermelha, com casca, crua",54,1.1,13,0.4,[["unidade média (150 g)",150],["100 g",100]]],["Goiaba, branca, com casca, crua",52,0.9,12.4,0.5,[["unidade média (150 g)",150],["100 g",100]]],["Iogurte, natural",51,4.1,1.9,3,[["pote (170 g)",170],["100 g",100]]],["Iogurte, natural, desnatado",41,3.8,5.8,0.3,[["pote (170 g)",170],["100 g",100]]],["Iogurte, sabor morango",70,2.7,9.7,2.3,[["pote (170 g)",170],["100 g",100]]],["Kiwi",51,1.3,11.5,0.6,[["unidade (75 g)",75],["100 g",100]]],["Laranja, pêra, crua",37,1,8.9,0.1,[["unidade média (140 g)",140],["100 g",100]]],["Laranja, baía, crua",45,1,11.5,0.1,[["unidade média (140 g)",140],["100 g",100]]],["Limão",32,0.9,11.1,0.1,[["unidade média (100 g)",100],["100 g",100]]],["Linguiça, porco, grelhada",296,23.2,0,21.9,[["unidade (50 g)",50],["100 g",100]]],["Linguiça, frango, grelhada",244,18.2,0,18.4,[["unidade (50 g)",50],["100 g",100]]],["Maçã, Fuji, com casca, crua",56,0.3,15.2,0,[["unidade média (130 g)",130],["100 g",100]]],["Maçã, Argentina, com casca, crua",63,0.2,16.6,0.2,[["unidade média (130 g)",130],["100 g",100]]],["Mamão, Papaia, cru",40,0.5,10.4,0.1,[["fatia média (100 g)",100],["100 g",100]]],["Mamão, Formosa, cru",45,0.8,11.6,0.1,[["fatia média (100 g)",100],["100 g",100]]],["Maminha grelhada",153,30.7,0,2.4,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Mandioca, cozida",125,0.6,30.1,0.3,[["pedaço médio (50 g)",50],["100 g",100]]],["Mandioca, frita",300,1.4,50.3,11.2,[["pedaço médio (50 g)",50],["100 g",100]]],["Mandioquinha cozida",80,0.9,18.9,0.2,[["colher de sopa cheia (25 g)",25],["100 g",100]]],["Manga, Tommy Atkins, crua",51,0.9,12.8,0.2,[["fatia média (100 g)",100],["100 g",100]]],["Manga, Palmer, crua",72,0.4,19.4,0.2,[["fatia média (100 g)",100],["100 g",100]]],["Manga, Haden, crua",64,0.4,16.7,0.3,[["fatia média (100 g)",100],["100 g",100]]],["Manteiga, com sal",726,0.4,0.1,82.4,[["colher de chá (5 g)",5],["colher de sopa (14 g)",14],["100 g",100]]],["Manteiga, sem sal",758,0.4,0,86,[["colher de chá (5 g)",5],["colher de sopa (14 g)",14],["100 g",100]]],["Maracujá, cru",68,2,12.3,2.1,[["unidade média (100 g)",100],["100 g",100]]],["Maracujá, polpa, congelada",39,0.8,9.6,0.2,[["100 g",100]]],["Mel",309,0,84,0,[["colher de sopa (20 g)",20],["100 g",100]]],["Melancia",33,0.9,8.1,0,[["fatia média (200 g)",200],["100 g",100]]],["Melão",29,0.7,7.5,0,[["fatia média (200 g)",200],["100 g",100]]],["Morango",30,0.9,6.8,0.3,[["unidade (12 g)",12],["100 g",100]]],["Mortadela",269,12,5.8,21.6,[["fatia (15 g)",15],["100 g",100]]],["Ovo, de galinha, inteiro, cozido/10minutos",146,13.3,0.6,9.5,[["unidade (50 g)",50],["100 g",100]]],["Ovo, de galinha, inteiro, frito",240,15.6,1.2,18.6,[["unidade (50 g)",50],["100 g",100]]],["Pão de forma integral",253,9.4,49.9,3.7,[["fatia (25 g)",25],["100 g",100]]],["Pão de queijo",363,5.1,34.2,24.6,[["unidade média (30 g)",30],["100 g",100]]],["Pão francês",300,8,58.6,3.1,[["unidade (50 g)",50],["100 g",100]]],["Pastel, de carne, frito",388,10.1,43.8,20.1,[["unidade média (80 g)",80],["100 g",100]]],["Pastel, de queijo, frito",422,8.7,48.1,22.7,[["unidade média (80 g)",80],["100 g",100]]],["Patinho grelhado",219,35.9,0,7.3,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Pêra, Williams, crua",53,0.6,14,0.1,[["unidade média (130 g)",130],["100 g",100]]],["Pêra, Park, crua",61,0.2,16.1,0.2,[["unidade média (130 g)",130],["100 g",100]]],["Pernil assado",262,32.1,0,13.9,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Pêssego, Aurora, cru",36,0.8,9.3,0,[["unidade média (100 g)",100],["100 g",100]]],["Pêssego, enlatado, em calda",63,0.7,16.9,0,[["100 g",100]]],["Carne, bovina, picanha, com gordura, grelhada",289,26.4,0,19.5,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Carne, bovina, picanha, sem gordura, grelhada",238,31.9,0,11.3,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Presunto, sem capa de gordura",94,14.3,2.1,2.7,[["fatia (15 g)",15],["100 g",100]]],["Presunto, com capa de gordura",128,14.4,1.4,6.8,[["fatia (15 g)",15],["100 g",100]]],["Queijo, minas, frescal",264,17.4,3.2,20.2,[["fatia (30 g)",30],["100 g",100]]],["Queijo, minas, meia cura",321,21.2,3.6,24.6,[["fatia (30 g)",30],["100 g",100]]],["Queijo muçarela",330,22.6,3,25.2,[["fatia (20 g)",20],["100 g",100]]],["Queijo prato",360,22.7,1.9,29.1,[["fatia (20 g)",20],["100 g",100]]],["Quibe, assado",136,14.6,12.9,2.7,[["unidade média (80 g)",80],["100 g",100]]],["Quibe, frito",254,14.9,12.3,15.8,[["unidade média (80 g)",80],["100 g",100]]],["Refrigerante, tipo cola",34,0,8.7,0,[["lata (350 ml)",350],["copo (200 ml)",200],["100 g",100]]],["Refrigerante, tipo guaraná",39,0,10,0,[["lata (350 ml)",350],["copo (200 ml)",200],["100 g",100]]],["Requeijão",257,9.6,2.4,23.4,[["colher de sopa (30 g)",30],["100 g",100]]],["Ricota",140,12.6,3.8,8.1,[["fatia (30 g)",30],["100 g",100]]],["Salmão, sem pele, fresco, grelhado",243,26.1,0,14.5,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Salmão, filé, com pele, fresco, grelhado",229,23.9,0,14,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Frango, sobrecoxa, sem pele, assada",233,29.2,0,12,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Frango, sobrecoxa, com pele, assada",260,28.7,0,15.2,[["bife/filé médio (100 g)",100],["pedaço pequeno (60 g)",60],["100 g",100]]],["Tangerina, Poncã, crua",38,0.8,9.6,0.1,[["unidade média (140 g)",140],["100 g",100]]],["Mexerica, Rio, crua",37,0.7,9.3,0.1,[["unidade média (140 g)",140],["100 g",100]]],["Mexerica, Murcote, crua",58,0.9,14.9,0.1,[["unidade média (140 g)",140],["100 g",100]]],["Tapioca com manteiga",348,0.1,63.6,10.9,[["unidade (80 g)",80],["100 g",100]]],["Tomate, com semente, cru",15,1.1,3.1,0.2,[["unidade média (100 g)",100],["fatia (15 g)",15],["100 g",100]]],["Tomate, molho industrializado",38,1.4,7.7,0.9,[["unidade média (100 g)",100],["fatia (15 g)",15],["100 g",100]]],["Torrada",377,10.5,74.6,3.3,[["fatia (10 g)",10],["100 g",100]]],["Uva, Itália, crua",53,0.7,13.6,0.2,[["10 unidades (50 g)",50],["100 g",100]]],["Uva, Rubi, crua",49,0.6,12.7,0.2,[["10 unidades (50 g)",50],["100 g",100]]]];
+  var $ = function (id) { return document.getElementById(id); };
+  var limpa = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+  var nomes = A.map(function (a) { return limpa(a[0]); });
+  var prato = [];
+  var n = function (v) { return (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString('pt-BR'); };
+  var el = function (tag, texto, cls) { var e = document.createElement(tag); if (texto) e.textContent = texto; if (cls) e.className = cls; return e; };
+  var botao = function (texto, rotulo, fn, cls) { var b = el('button', texto, cls); b.type = 'button'; b.setAttribute('aria-label', rotulo); b.onclick = fn; return b; };
+  function soma() {
+    var t = [0, 0, 0, 0];
+    prato.forEach(function (p) { var g = A[p.a][5][p.m][1] * p.q; for (var i = 0; i < 4; i++) t[i] += A[p.a][i + 1] * g / 100; });
+    $('calc-total').hidden = !prato.length;
+    $('calc-vazio').hidden = prato.length > 0;
+    $('calc-kcal').textContent = Math.round(t[0]).toLocaleString('pt-BR') + ' kcal';
+    $('calc-macros').textContent = n(t[1]) + ' g de proteína, ' + n(t[2]) + ' g de carboidrato e ' + n(t[3]) + ' g de gordura';
+  }
+  function desenha() {
+    var ul = $('calc-itens'); ul.textContent = '';
+    prato.forEach(function (p, i) {
+      var a = A[p.a], li = el('li'), kcal = el('span', '', 'kcal'), q = el('output', String(p.q));
+      var conta = function () { kcal.textContent = Math.round(a[1] * a[5][p.m][1] * p.q / 100).toLocaleString('pt-BR') + ' kcal'; q.textContent = String(p.q); soma(); };
+      var ctrl = el('div', '', 'calc-ctrl'), sel = el('select');
+      sel.setAttribute('aria-label', 'Medida de ' + a[0]);
+      a[5].forEach(function (m, k) { var o = el('option', m[0]); o.value = k; o.selected = k === p.m; sel.appendChild(o); });
+      sel.onchange = function () { p.m = Number(sel.value); conta(); };
+      ctrl.appendChild(botao('\u2212', 'Menos ' + a[0], function () { p.q = Math.max(0.5, p.q > 1 ? p.q - 1 : 0.5); conta(); }));
+      ctrl.appendChild(q);
+      ctrl.appendChild(botao('+', 'Mais ' + a[0], function () { p.q = p.q < 1 ? 1 : Math.min(30, p.q + 1); conta(); }));
+      ctrl.appendChild(sel);
+      li.appendChild(el('strong', a[0])); li.appendChild(kcal); li.appendChild(ctrl);
+      li.appendChild(botao('Tirar', 'Tirar ' + a[0], function () { prato.splice(i, 1); desenha(); }, 'calc-tira'));
+      ul.appendChild(li); conta();
+    });
+    soma();
+  }
+  function poe(k) { prato.push({ a: k, m: 0, q: 1 }); $('calc-q').value = ''; $('calc-lista').hidden = true; desenha(); }
+  $('calc-q').addEventListener('input', function () {
+    var termos = limpa(this.value).split(/\s+/).filter(Boolean), ul = $('calc-lista'); ul.textContent = '';
+    if (!termos.length) { ul.hidden = true; return; }
+    var achou = nomes.map(function (nome, k) { return k; }).filter(function (k) { return termos.every(function (x) { return nomes[k].indexOf(x) >= 0; }); });
+    achou.sort(function (x, y) { return (nomes[x].indexOf(termos[0]) > 0) - (nomes[y].indexOf(termos[0]) > 0); });
+    achou.slice(0, 8).forEach(function (k) { var li = el('li'), b = el('button', A[k][0]); b.type = 'button'; b.onclick = function () { poe(k); }; li.appendChild(b); ul.appendChild(li); });
+    if (!achou.length) { var li = el('li', 'Não temos esse alimento aqui.'); li.style.padding = '12px 16px'; ul.appendChild(li); }
+    ul.hidden = false;
+  });
+  $('calc-exemplo').onclick = function () {
+    [['arroz, tipo 1', 4], ['feijao, carioca', 1], ['ovo, de galinha, inteiro, frito', 1]].forEach(function (x) {
+      var k = nomes.findIndex(function (nome) { return nome.indexOf(x[0]) === 0; });
+      if (k >= 0) prato.push({ a: k, m: 0, q: x[1] });
+    });
+    desenha();
+  };
+})();</script>
+<script src="/assets/medir.js?v=c35e2cdd"></script>
+</body>
+</html>

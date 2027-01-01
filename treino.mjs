@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { baixar } from './calorias.mjs';
 import { ATUALIZADO as HOJE, buildFerramentas } from './treino-ferramentas.mjs';
+import { PROGRAMAS, buildProgramas } from './treino-programas.mjs';
 import { NOVOS } from './treino-novos.mjs';
 
 const ATUALIZADO = '24 de dezembro de 2026';
@@ -235,8 +236,8 @@ ${chamada(d.slug)}
 
   page({
     file: 'treino/index.html',
-    title: 'Como fazer os exercícios da academia · UniHealth',
-    description: 'Passo a passo, erros comuns e músculos trabalhados nos exercícios mais conhecidos da academia.',
+    title: 'Treinos e exercícios da academia, passo a passo · UniHealth',
+    description: 'Programas de treino (full body, superior e inferior, PPL e em casa) e o passo a passo dos exercícios mais conhecidos da academia.',
     head: cabeca('/treino/', migalhas([['Início', '/'], ['Treino', '/treino/']])),
     body: `
 <div class="doc calorias">
@@ -245,6 +246,10 @@ ${chamada(d.slug)}
     <h1>Como fazer os exercícios</h1>
     <p class="updated">Passo a passo, erros comuns e músculos</p>
 ${chamada('indice')}
+    <h2>Programas de treino</h2>
+    <ul class="relacionados">
+      ${PROGRAMAS.map((p) => `<li><a href="/treino/${p.slug}/">${esc(p.nome)}</a></li>`).join('\n      ')}
+    </ul>
     ${[...new Set(dados.map((d) => d.grupo))]
       .map(
         (g) => `<h2>${esc(g)}</h2>
@@ -265,6 +270,7 @@ ${chamada('indice')}
 </div>`,
   });
 
+  buildProgramas({ page, esc, cabeca, migalhas, chamada });
   buildFerramentas({ page, esc, cabeca, migalhas, chamada, aviso });
 
   page({
@@ -289,6 +295,10 @@ ${chamada('indice')}
     ${aviso}
     <p class="fonte">Atualizado em ${ATUALIZADO}.</p>
 ${chamada('iniciante')}
+    <h2>Exemplos de programa</h2>
+    <ul class="relacionados">
+      ${PROGRAMAS.map((p) => `<li><a href="/treino/${p.slug}/">${esc(p.nome)}</a></li>`).join('\n      ')}
+    </ul>
     <h2>Aprenda os movimentos</h2>
     <ul class="relacionados">
       ${dados.slice(0, 5).map((d) => `<li><a href="/treino/${d.slug}/">Como fazer ${esc(d.nome)}</a></li>`).join('\n      ')}

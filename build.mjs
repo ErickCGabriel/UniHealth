@@ -13,6 +13,8 @@ const SITE = 'https://unihealthapp.com.br';
 // Versão atual do app, só os dois primeiros números, que cabem no selo (aparece girada no canto do topo da página inicial).
 const VERSION = JSON.parse(readFileSync(new URL('../unihealth/app.json', import.meta.url), 'utf8')).expo.version.split('.').slice(0, 2).join('.');
 // Versão do CSS no link, para quem já visitou não ficar com o estilo antigo em cache.
+// Páginas de conteúdo: contagem agregada, botão da loja certa e faixa da App Store no Safari do iPhone.
+const MEDIR_V = createHash('sha1').update(readFileSync(new URL('./assets/medir.js', import.meta.url))).digest('hex').slice(0, 8);
 const CSS_V = createHash('sha1').update(readFileSync(new URL('./assets/style.css', import.meta.url))).digest('hex').slice(0, 8);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fill = (s) => esc(s.replaceAll('{{controller}}', legal.controller).replaceAll('{{email}}', legal.email));
@@ -23,7 +25,7 @@ const SITEMAP = [];
 // Endereço público da página: "calorias/ovo/index.html" vira "/calorias/ovo/".
 const urlOf = (file) => `${SITE}/${file.replace(/(^|\/)index\.html$/, '$1')}`;
 
-function page({ file, title, description, body, current, script = '', image = 'icon.png', head = '', noindex = false, sitemap = true }) {
+function page({ file, title, description, body, current, script = '', image = 'icon.png', head = '', noindex = false, sitemap = true, medir = '', banner = false }) {
   if (sitemap) SITEMAP.push(urlOf(file));
   const link = (href, label, cls = '') =>
     `<a href="${href}"${cls ? ` class="${cls}"` : ''}${current === href ? ' aria-current="page"' : ''}>${label}</a>`;
@@ -41,7 +43,7 @@ function page({ file, title, description, body, current, script = '', image = 'i
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${SITE}/assets/${image}">${image === 'icon.png' ? '' : '\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">'}
-<meta property="og:url" content="${urlOf(file)}">${noindex ? '\n<meta name="robots" content="noindex, nofollow">' : ''}${head ? `\n${head}` : ''}
+<meta property="og:url" content="${urlOf(file)}">${noindex ? `\n<meta name="robots" content="${noindex === 'seguir' ? 'noindex' : 'noindex, nofollow'}">` : ''}${banner ? '\n<meta name="apple-itunes-app" content="app-id=6821770645">' : ''}${head ? `\n${head}` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=JetBrains+Mono:wght@500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
@@ -54,8 +56,9 @@ function page({ file, title, description, body, current, script = '', image = 'i
     <nav class="nav-links" aria-label="Principal">
       ${link('/#recursos', 'Recursos', 'hide-sm')}
       ${link('/#planos', 'Planos', 'hide-sm')}
-      ${link('/suporte.html', 'Suporte')}
-      ${link('/privacidade.html', 'Privacidade', 'hide-sm')}
+      ${link('/calorias/', 'Calorias')}
+      ${link('/treino/', 'Treino')}
+      ${link('/baixar/', 'Baixar', 'nav-baixar')}
     </nav>
   </div>
 </header>
@@ -64,8 +67,13 @@ ${body}
 </main>
 <footer>
   <div class="wrap">
-    <span>© 2026 ${esc(legal.controller)} · UniHealth ${VERSION}</span>
+    <span>© 2026–2027 ${esc(legal.controller)} · UniHealth ${VERSION}</span>
     <nav aria-label="Rodapé">
+      <a href="/baixar/">Baixar o app</a>
+      <a href="/calorias/">Calorias dos alimentos</a>
+      <a href="/calorias/refeicoes/">Calorias de refeições</a>
+      <a href="/treino/">Exercícios</a>
+      <a href="/treino/calculadora-1rm/">Calculadora de 1RM</a>
       <a href="/suporte.html">Suporte</a>
       <a href="/excluir-conta.html">Excluir conta</a>
       <a href="/privacidade.html">Política de Privacidade</a>
@@ -74,7 +82,7 @@ ${body}
     </nav>
   </div>
 </footer>
-${script ? `<script>${script}</script>\n` : ''}</body>
+${script ? `<script>${script}</script>\n` : ''}${medir ? `<script src="/assets/medir.js?v=${MEDIR_V}"${medir === true ? '' : ` data-origem="${medir}"`}></script>\n` : ''}</body>
 </html>
 `;
   const out = new URL(`./${file}`, import.meta.url);
@@ -106,9 +114,26 @@ const SITE_SCRIPT = readFileSync(new URL('./assets/site.js', import.meta.url), '
 
 page({
   file: 'index.html',
-  title: 'UniHealth: Treino e Saúde',
-  description: 'Treino, alimentação, água e sono num só app, com metas feitas para o seu corpo e desafios com os amigos. Do zero ao avançado.',
+  title: 'UniHealth: app de treino e contador de calorias',
+  description: 'App grátis de treino, calorias, água e sono, em português. Anote séries e cargas, conte calorias com a tabela TACO e treine com os amigos.',
   current: '/',
+  banner: true,
+  head: `<link rel="canonical" href="${SITE}/">
+<script type="application/ld+json">${JSON.stringify([
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'UniHealth', url: `${SITE}/`, inLanguage: 'pt-BR' },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'MobileApplication',
+      name: 'UniHealth',
+      url: `${SITE}/`,
+      image: `${SITE}/assets/icon.png`,
+      applicationCategory: 'HealthApplication',
+      operatingSystem: 'iOS, Android',
+      inLanguage: 'pt-BR',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' },
+      installUrl: [APP_STORE, PLAY_STORE],
+    },
+  ])}</script>`,
   body: `
 <div class="hero">
   <div class="wrap">
@@ -216,6 +241,29 @@ page({
   </div>
 </section>
 
+<section class="consulta" id="consulta">
+  <div class="wrap">
+    <div class="cabeca">
+      <h2 class="titulo">Consulte<br>de graça</h2>
+      <p>Sem baixar nada e sem cadastro: calorias por medida caseira, com base na tabela TACO, e o passo a passo dos exercícios.</p>
+    </div>
+    <div class="consulta-cols">
+      <div>
+        <h3><a href="/calorias/">Calorias dos alimentos</a></h3>
+        <ul>${[['ovo', 'Ovo'], ['arroz', 'Arroz'], ['pao-frances', 'Pão francês'], ['banana', 'Banana'], ['frango', 'Frango'], ['tapioca', 'Tapioca']].map(([s, n]) => `<li><a href="/calorias/${s}/">${n}</a></li>`).join('')}</ul>
+      </div>
+      <div>
+        <h3><a href="/calorias/refeicoes/">Refeições do dia a dia</a></h3>
+        <ul>${[['pao-com-ovo', 'Pão com ovo'], ['arroz-feijao-e-bife', 'Arroz, feijão e bife'], ['prato-feito', 'Prato feito'], ['misto-quente', 'Misto-quente'], ['cuscuz-com-ovo', 'Cuscuz com ovo'], ['tapioca-com-queijo', 'Tapioca com queijo']].map(([s, n]) => `<li><a href="/calorias/refeicoes/${s}/">${n}</a></li>`).join('')}<li><a href="/calorias/calculadora/">Calculadora do prato</a></li></ul>
+      </div>
+      <div>
+        <h3><a href="/treino/">Como fazer os exercícios</a></h3>
+        <ul>${[['supino-reto', 'Supino reto'], ['agachamento-livre', 'Agachamento livre'], ['elevacao-pelvica', 'Elevação pélvica'], ['treino-push-pull-legs', 'Treino push pull legs'], ['treino-em-casa', 'Treino em casa'], ['calculadora-1rm', 'Calculadora de 1RM']].map(([s, n]) => `<li><a href="/treino/${s}/">${n}</a></li>`).join('')}</ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="dados">
   <div class="wrap">
     <div>
@@ -250,6 +298,68 @@ page({
   image: 'og.png',
   script: SITE_SCRIPT,
 });
+
+// ---------- Baixar (link da bio) ----------
+// /baixar/ é a página de quem chega das redes. /instagram/ e /tiktok/ são a mesma página com a origem já marcada,
+// para o link da bio ser curto. Pensada para o navegador de dentro dos apps: botão no alto, pouco texto.
+const celular = (ios, android, alt, lazy = true) => {
+  const img = (src, cls) => `<div class="phone ${cls}"><img src="/assets/app/${src}" alt="${alt}" width="390" height="844"${lazy ? ' loading="lazy"' : ''}></div>`;
+  return img(ios, 'so-ios') + img(android, 'so-android');
+};
+const botoes = `<div class="cta">
+        <a class="btn so-ios" href="${APP_STORE}" data-loja="ios">Baixar na App Store</a>
+        <a class="btn so-android" href="${PLAY_STORE}" data-loja="android">Baixar no Google Play</a>
+      </div>`;
+for (const [file, origem] of [['baixar/index.html', true], ['instagram/index.html', 'instagram'], ['tiktok/index.html', 'tiktok']]) {
+  page({
+    file,
+    sitemap: origem === true,
+    noindex: origem === true ? false : 'seguir',
+    title: 'Baixar o UniHealth: grátis para iPhone e Android',
+    description: 'Baixe o UniHealth, app de treino, calorias, água e sono. Grátis na App Store e no Google Play.',
+    current: '/baixar/',
+    image: 'og.png',
+    medir: origem,
+    head: `<link rel="canonical" href="${SITE}/baixar/">`,
+    body: `
+<div class="baixar">
+  <div class="wrap">
+    <div class="baixar-topo">
+      <img class="baixar-icone" src="/assets/icon.png" alt="Ícone do UniHealth" width="64" height="64">
+      <h1 class="titulo">Escolha<br>o shape.</h1>
+      <p class="baixar-sub">Treino, comida, água e sono num app só.</p>
+      ${botoes}
+      <p class="note">Grátis para baixar, com anúncios e planos pagos opcionais. Não precisa criar conta para começar.</p>
+      <div class="box accent" id="ajuda-loja" role="status" hidden>
+        <p><strong>A loja não abriu?</strong> Alguns apps seguram o link. Dá para ir por outro caminho:</p>
+        <ol class="steps">
+          <li>Abra a <span class="so-ios">App Store</span><span class="so-android">Play Store</span> e procure <strong>UniHealth</strong>.</li>
+          <li>Ou toque em <strong>⋯</strong> (ou ⋮) no alto desta tela e escolha <strong>Abrir no navegador</strong>.</li>
+        </ol>
+        <div class="cta">
+          <a class="btn btn-ghost so-ios" href="${APP_STORE}" data-loja="ios" data-direto="1">Tentar de novo</a>
+          <button class="btn btn-ghost" type="button" id="copiar-link">Copiar link</button>
+        </div>
+        <input class="sr" id="link-copia" value="${SITE}/baixar/" readonly tabindex="-1" aria-label="Link para baixar">
+      </div>
+      <div class="baixar-qr">
+        <img src="/assets/qr-baixar.svg" alt="Código QR que abre esta página no celular" width="148" height="148">
+        <p>No computador? Aponte a câmera do celular para o código.</p>
+      </div>
+    </div>
+    <div class="baixar-telas">
+      <figure>${celular('treinos-16.webp', 'treinos.png', 'Tela Treinos do UniHealth', false)}<figcaption><b>Saiba o que treinar</b>O app sugere um programa conforme as suas respostas.</figcaption></figure>
+      <figure>${celular('prato-16.webp', 'prato.png', 'Tela Prato do UniHealth')}<figcaption><b>Anote o que comeu</b>Busque o alimento ou fotografe o prato. As calorias são estimadas.</figcaption></figure>
+      <figure>${celular('hoje-16.webp', 'hoje.png', 'Tela Hoje do UniHealth')}<figcaption><b>Veja seu dia</b>Treino, prato, água e sono na mesma tela.</figcaption></figure>
+    </div>
+    <div class="baixar-fim">
+      ${botoes}
+      <p class="note">A foto do prato precisa de conta e tem limite conforme o plano. <a href="/">Conheça o app por dentro</a>.</p>
+    </div>
+  </div>
+</div>`,
+  });
+}
 
 // ---------- Suporte ----------
 const faq = (q, a) => `<details><summary>${q}</summary>${a.map((p) => `<p>${p}</p>`).join('')}</details>`;
@@ -501,8 +611,9 @@ page({
 });
 
 // ---------- Calorias dos alimentos (/calorias/), em calorias.mjs ----------
-await buildCalorias({ page, esc, SITE });
-buildTreino({ page, esc, SITE });
+const conteudo = (p) => page({ medir: true, banner: true, ...p });
+await buildCalorias({ page: conteudo, esc, SITE });
+buildTreino({ page: conteudo, esc, SITE });
 
 // ---------- sitemap.xml ----------
 writeFileSync(

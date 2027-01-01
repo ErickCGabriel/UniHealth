@@ -93,7 +93,7 @@ export function buildRefeicoes({ page, esc, SITE, byName, measuresFor, foodTotal
   <div class="wrap">
     <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <a href="/calorias/">Calorias</a> / <a href="/calorias/refeicoes/">Refeições</a> / <span aria-current="page">${esc(d.titulo)}</span></nav>
     <h1>${esc(pergunta)}</h1>
-    <p class="updated">${esc(resposta)}</p>
+    <p class="resposta">${esc(resposta)}</p>
     ${d.texto.map((p) => `<p>${esc(p)}</p>`).join('\n    ')}
     <h2>Item por item</h2>
     <div class="tabela-wrap">
@@ -113,6 +113,7 @@ ${baixar(d.slug, { origem: 'refeicoes', titulo: 'Anote esta refeição no UniHea
     <ul class="relacionados">
       ${[1, 2, 3].map((n) => dados[(i + n) % dados.length]).map((o) => `<li><a href="/calorias/refeicoes/${o.slug}/">Calorias: ${esc(minuscula(o.titulo))}</a></li>`).join('\n      ')}
       <li><a href="/calorias/refeicoes/">Todas as refeições</a></li>
+      <li><a href="/calorias/calculadora/">Calculadora: some o seu prato</a></li>
     </ul>
   </div>
 </div>`,

@@ -280,6 +280,79 @@ footer a:hover { color: var(--branco); }
 
 a:focus-visible, summary:focus-visible, .btn:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
 
+/* resposta direta, logo abaixo da pergunta */
+.doc .resposta { font-size: 19px; line-height: 1.5; margin: 18px 0 28px; padding-top: 16px; border-top: 2px solid var(--tinta); }
+
+/* ---------- programas de treino ---------- */
+.tabela-nutri.programa td, .tabela-nutri.programa th { text-align: left; }
+.tabela-nutri.programa td { font-weight: 400; white-space: normal; }
+.exercicios li { margin: 8px 0; }
+
+/* ---------- calculadora do prato ---------- */
+.calc-busca { position: relative; margin: 24px 0 16px; }
+.calc-busca label { display: block; font-weight: 700; margin-bottom: 8px; }
+.calc-busca input { font: inherit; font-size: 18px; padding: 14px 16px; min-height: 56px; width: 100%; border: 1px solid var(--tinta); background: var(--branco); color: var(--tinta); border-radius: 0; }
+.calc-lista { list-style: none; margin: 0 !important; padding: 0 !important; background: var(--branco); border: 1px solid var(--tinta); border-top: 0; }
+.calc-lista li { margin: 0; }
+.calc-lista button { font: inherit; text-align: left; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--linha); background: none; color: var(--tinta); cursor: pointer; }
+.calc-lista button:hover, .calc-lista button:focus-visible { background: var(--papel-2); }
+.calc-itens { list-style: none; margin: 0 !important; padding: 0 !important; }
+.calc-itens li { margin: 0; padding: 16px 0; border-top: 1px solid var(--tinta); display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center; }
+.calc-itens strong { font-size: 17px; }
+.calc-itens .kcal { font-weight: 700; white-space: nowrap; }
+.calc-ctrl { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.calc-ctrl select { font: inherit; font-size: 16px; min-height: 48px; max-width: 100%; min-width: 0; flex: 1; padding: 0 8px; border: 1px solid var(--tinta); background: var(--branco); color: var(--tinta); border-radius: 0; }
+.calc-ctrl button, .calc-tira { font: inherit; font-size: 20px; min-width: 48px; min-height: 48px; border: 1px solid var(--tinta); background: none; color: var(--tinta); cursor: pointer; }
+.calc-itens .calc-tira { font-size: 14px; border-color: var(--linha); }
+.calc-ctrl output { min-width: 28px; text-align: center; font-weight: 700; }
+.calc-total { background: var(--tinta); color: var(--branco); padding: 20px 24px; margin: 20px 0; }
+.doc .calc-total p { color: inherit; margin: 0; }
+.calc-total .num { font-family: var(--display); font-weight: 900; font-size: clamp(36px, 9vw, 60px); line-height: 1.1; }
+
+/* ---------- consulta grátis (página inicial) ---------- */
+.consulta { background: var(--branco); padding: clamp(72px, 10vw, 130px) 0; }
+.consulta .cabeca { display: grid; grid-template-columns: 5fr 7fr; gap: 32px; align-items: end; margin-bottom: clamp(32px, 5vw, 56px); }
+.consulta .cabeca p { margin: 0; color: var(--nevoa); max-width: 480px; }
+.consulta-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); }
+.consulta h3 { font-family: var(--display); font-weight: 800; font-size: 19px; line-height: 1.2; margin: 0; padding: 18px 0; border-top: 2px solid var(--tinta); }
+.consulta h3 a { text-decoration: none; }
+.consulta h3 a::after { content: ' →'; }
+.consulta ul { list-style: none; margin: 0; padding: 0; }
+.consulta li a { display: block; padding: 11px 0; border-top: 1px solid var(--linha); text-decoration: none; font-size: 16px; }
+.consulta a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- baixar (link da bio) ---------- */
+.nav-links a.nav-baixar { background: var(--tinta); color: var(--branco); padding: 10px 14px; border-bottom: 0; }
+.baixar { padding: clamp(8px, 4vw, 48px) 0 clamp(64px, 9vw, 110px); }
+.baixar .wrap { max-width: 1080px; }
+.baixar-icone { border-radius: 16px; margin-bottom: 18px; }
+.baixar .titulo { font-size: clamp(44px, 13vw, 112px); line-height: 0.9; margin: 0 0 14px; }
+.baixar-sub { font-size: 19px; line-height: 1.4; margin: 0 0 22px; }
+.baixar .note { max-width: 460px; }
+.baixar button.btn { cursor: pointer; }
+.baixar .box { max-width: 560px; }
+.baixar .box p { margin: 0 0 8px; }
+.baixar .box .cta { margin-top: 14px; }
+.baixar-qr { display: none; }
+.plat-outro .baixar-qr { display: flex; align-items: center; gap: 18px; margin-top: 28px; }
+.baixar-qr p { max-width: 220px; margin: 0; color: var(--nevoa); font-size: 15px; }
+.baixar-telas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 4vw, 48px); margin: clamp(36px, 7vw, 80px) 0; }
+.baixar-telas figure { margin: 0; }
+.baixar-telas .phone { padding: 8px; border-radius: 38px; max-width: 290px; margin: 0 auto; }
+.baixar-telas .phone img { border-radius: 30px; }
+.baixar-telas figcaption { max-width: 290px; margin: 18px auto 0; color: var(--nevoa); font-size: 15px; line-height: 1.45; }
+.baixar-telas b { display: block; color: var(--tinta); font-size: 18px; margin-bottom: 2px; }
+/* no computador e sem script aparece uma tela só por quadro */
+html:not(.plat-android) .baixar-telas .so-android { display: none; }
+@media (max-width: 760px) {
+  .baixar .cta .btn { width: 100%; justify-content: space-between; min-height: 60px; font-size: 14px; }
+  .baixar-telas { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 68%; overflow-x: auto; scroll-snap-type: x mandatory; margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 12px; }
+  .baixar-telas figure { scroll-snap-align: center; }
+  .nav-links { gap: 14px; }
+  .consulta .cabeca, .consulta-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 400px) { .nav-links a { letter-spacing: 0.06em; } .nav .brand { font-size: 0; gap: 0; } }
+
 /* ---------- celular ---------- */
 @media (max-width: 860px) {
   .hero .wrap { grid-template-columns: 1fr; min-height: 0; }

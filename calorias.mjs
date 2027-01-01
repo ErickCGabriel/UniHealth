@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { GRUPOS, NOVOS } from './calorias-alimentos.mjs';
 import { buildRefeicoes, refeicoesCom } from './calorias-refeicoes.mjs';
+import { buildFerramentasCalorias } from './calorias-ferramentas.mjs';
 
 const INDEXAR = true;
 
@@ -170,15 +171,16 @@ const PRIMEIROS = [
 const ALIMENTOS = [...PRIMEIROS, ...NOVOS];
 
 // Data da última mudança nos números ou nos textos (aparece em cada página). Mudou algo aqui, mude a data.
-const ATUALIZADO = '24 de dezembro de 2026';
+const ATUALIZADO = '1º de janeiro de 2027';
 
 const FONTE =
   'Dados por 100 g da Tabela Brasileira de Composição de Alimentos (TACO), 4ª ed., NEPA/UNICAMP, 2011. As medidas caseiras não são da TACO: usam o peso médio estimado pelo UniHealth. Valores médios estimados. Não substitui orientação de nutricionista.';
 
 const lojas = (slug, origem) => {
-  const utm = `utm_source=site&utm_campaign=${origem}-${slug}`;
-  const apple = `${APP_STORE_PT ? `pt=${APP_STORE_PT}&` : ''}ct=site-${origem}-${slug}&mt=8`;
-  return { ios: `${APP_STORE}?${apple}&${utm}`, android: `${PLAY_STORE}&${utm}` };
+  const apple = `${APP_STORE_PT ? `pt=${APP_STORE_PT}&` : ''}ct=${`site-${origem}-${slug}`.slice(0, 30)}&mt=8`;
+  // O Google Play só lê a campanha dentro do referrer. O assets/medir.js troca os dois links quando sabe a origem da visita.
+  const referrer = encodeURIComponent(`utm_source=site&utm_medium=site&utm_campaign=${origem}-${slug}`);
+  return { ios: `${APP_STORE}?${apple}`, android: `${PLAY_STORE}&referrer=${referrer}` };
 };
 
 export const baixar = (slug, { origem = 'calorias', titulo = 'Registre em 2 toques no UniHealth.' } = {}) => {
@@ -187,8 +189,8 @@ export const baixar = (slug, { origem = 'calorias', titulo = 'Registre em 2 toqu
     <div class="box accent cta-calorias">
       <p><strong>${titulo}</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
       <div class="cta">
-        <a class="btn" href="${l.ios}">Baixar para iPhone</a>
-        <a class="btn" href="${l.android}">Baixar para Android</a>
+        <a class="btn so-ios" href="${l.ios}" data-loja="ios">Baixar para iPhone</a>
+        <a class="btn so-android" href="${l.android}" data-loja="android">Baixar para Android</a>
       </div>
     </div>`;
 };
@@ -264,13 +266,36 @@ export async function buildCalorias({ page, esc, SITE }) {
     return `${d.nome.startsWith(nome.slice(2)) ? `1 ${d.nome}` : `${nome} de ${d.nome}`}${gramas}`;
   };
 
+  // "3 unidades médias", "2 colheres de sopa cheias": plural da medida do app, para a tabela por quantidade.
+  const PLURAIS = {
+    unidade: 'unidades', 'unidade média': 'unidades médias', fatia: 'fatias', 'fatia média': 'fatias médias', clara: 'claras',
+    'colher de sopa': 'colheres de sopa', 'colher de sopa cheia': 'colheres de sopa cheias', 'colher de chá': 'colheres de chá',
+    'concha média': 'conchas médias', 'pedaço pequeno': 'pedaços pequenos', 'pedaço médio': 'pedaços médios', punhado: 'punhados',
+    copo: 'copos', lata: 'latas', pote: 'potes', 'xícara de café': 'xícaras de café', 'barra pequena': 'barras pequenas',
+    'porção pequena': 'porções pequenas', 'prato de sobremesa': 'pratos de sobremesa',
+  };
+  const quantidades = (d) => {
+    const f = byName.get(d.itens[0].nome);
+    const t = tipica(d);
+    const linha = (rotulo, g) => ({ medida: rotulo, g, kcal: foodTotals(f, g).kcal, protein: macro(f.p, g), carbs: macro(f.cb, g), fat: macro(f.f, g) });
+    const [, nome] = t.medida.match(/^1 (.*?) \(/) ?? [];
+    if (nome && !PLURAIS[nome]) throw new Error(`Sem plural: ${nome}`);
+    const ml = /\d ml\)/.test(t.medida);
+    const vezes = nome ? [2, 3, 4].map((n) => linha(`${n} ${PLURAIS[nome]} (${n * t.g}${ml ? ' ml' : '\u00a0g'})`, n * t.g)) : [linha(`20 unidades (100\u00a0g)`, 100)];
+    const usados = new Set([t.g, ...vezes.map((v) => v.g)]);
+    const gramas = ml || ['gorduras', 'doces'].includes(d.grupo) ? [] : [50, 100, 150, 200].filter((g) => !usados.has(g)).map((g) => linha(`${g} g`, g));
+    return [linha(t.medida, t.g), ...vezes, ...gramas];
+  };
+  const linhasTabela = (linhas) =>
+    linhas.map((l) => `<tr><th scope="row">${esc(l.medida)}</th><td>${fmt(l.kcal)}</td><td>${fmt(l.protein)} g</td><td>${fmt(l.carbs)} g</td><td>${fmt(l.fat)} g</td></tr>`).join('\n          ');
+
   const tabela = (it) => `
     ${it.comparar ? `<h3>Para comparar: ${esc(it.rotulo)}</h3>` : `<h2>${esc(it.rotulo)}</h2>`}
     <div class="tabela-wrap">
       <table class="tabela-nutri">
         <thead><tr><th scope="col">Medida</th><th scope="col">kcal</th><th scope="col">Proteína</th><th scope="col">Carboidrato</th><th scope="col">Gordura</th></tr></thead>
         <tbody>
-          ${it.linhas.map((l) => `<tr><th scope="row">${esc(l.medida)}</th><td>${fmt(l.kcal)}</td><td>${fmt(l.protein)} g</td><td>${fmt(l.carbs)} g</td><td>${fmt(l.fat)} g</td></tr>`).join('\n          ')}
+          ${linhasTabela(it.linhas)}
         </tbody>
       </table>
     </div>`;
@@ -279,12 +304,19 @@ export async function buildCalorias({ page, esc, SITE }) {
     const t = tipica(d);
     const pergunta = `Quantas calorias tem ${d.nome}?`;
     const resposta = `${t.medida} de ${d.nome} (${t.item}, na TACO) ${tem(t)} cerca de ${t.kcal} kcal, ${fmt(t.protein)} g de proteína, ${fmt(t.carbs)} g de carboidrato e ${fmt(t.fat)} g de gordura.`;
+    const cem = d.itens[0].linhas.find((l) => l.g === 100) ?? { protein: macro(byName.get(t.item).p, 100) };
+    const perguntaProteina = `Quanta proteína tem ${d.nome}?`;
+    const respostaProteina = `${porcao(d, t).replace(/^./, (c) => c.toUpperCase())} ${tem(t)} cerca de ${fmt(t.protein)} g de proteína.${t.g === 100 ? '' : ` Em 100 g, são cerca de ${fmt(cem.protein)} g.`}`;
+    const qtd = quantidades(d);
     const url = `${SITE}/calorias/${d.slug}/`;
     const ld = [
       {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
-        mainEntity: [{ '@type': 'Question', name: pergunta, acceptedAnswer: { '@type': 'Answer', text: resposta } }],
+        mainEntity: [
+          { '@type': 'Question', name: pergunta, acceptedAnswer: { '@type': 'Answer', text: resposta } },
+          { '@type': 'Question', name: perguntaProteina, acceptedAnswer: { '@type': 'Answer', text: respostaProteina } },
+        ],
       },
       {
         '@context': 'https://schema.org',
@@ -307,11 +339,24 @@ export async function buildCalorias({ page, esc, SITE }) {
   <div class="wrap">
     <nav class="migalhas mono" aria-label="Você está em"><a href="/">Início</a> / <a href="/calorias/">Calorias</a> / <span aria-current="page">${esc(d.titulo)}</span></nav>
     <h1>${esc(pergunta)}</h1>
-    <p class="updated">${esc(resposta)}</p>${d.ingles ? `\n    <p lang="en">${esc(d.ingles(t))}</p>` : ''}
-    ${d.texto.map((p) => `<p>${esc(p)}</p>`).join('\n    ')}
-    ${d.itens.map(tabela).join('\n')}
-    <p class="fonte">${esc(FONTE)} Atualizado em ${ATUALIZADO}.</p>
+    <p class="resposta">${esc(resposta)}</p>${d.ingles ? `\n    <p lang="en">${esc(d.ingles(t))}</p>` : ''}
+    ${tabela(d.itens[0])}
 ${baixar(d.slug)}
+    ${d.texto.map((p) => `<p>${esc(p)}</p>`).join('\n    ')}
+    <h2>${esc(d.titulo)}: calorias por quantidade</h2>
+    <div class="tabela-wrap">
+      <table class="tabela-nutri">
+        <thead><tr><th scope="col">Quantidade</th><th scope="col">kcal</th><th scope="col">Proteína</th><th scope="col">Carboidrato</th><th scope="col">Gordura</th></tr></thead>
+        <tbody>
+          ${linhasTabela(qtd)}
+        </tbody>
+      </table>
+    </div>
+    <p>Comeu junto com outra coisa? <a href="/calorias/calculadora/">Some o prato inteiro na calculadora</a>.</p>
+    <h2>${esc(perguntaProteina)}</h2>
+    <p>${esc(respostaProteina)}</p>
+    ${d.itens.slice(1).map(tabela).join('\n')}
+    <p class="fonte">${esc(FONTE)} Atualizado em ${ATUALIZADO}.</p>
 
     <h2>Veja também</h2>
     <ul class="relacionados">
@@ -344,6 +389,10 @@ ${baixar(d.slug)}
     <h1>Calorias dos alimentos</h1>
     <p class="updated">Por medida caseira, com dados da tabela TACO</p>
     <p><a href="/calorias/refeicoes/">Veja também as calorias de refeições prontas</a>, como arroz, feijão e bife, pão com ovo e tapioca com queijo.</p>
+    <ul class="relacionados">
+      <li><a href="/calorias/calculadora/">Calculadora: some as calorias do prato</a></li>
+      <li><a href="/calorias/proteina/">Tabela de proteína dos alimentos</a></li>
+    </ul>
 ${baixar('indice')}
     ${GRUPOS.map(
       ([id, nome]) => `
@@ -368,6 +417,7 @@ ${baixar('indice')}
 </div>`,
   });
 
+  buildFerramentasCalorias({ page, esc, SITE, dados, byName, measuresFor, macro, fmt, medida, tipica, baixar, FONTE, GRUPOS });
   buildRefeicoes({ page, esc, SITE, byName, measuresFor, foodTotals, macro, fmt, baixar, FONTE });
 
   // Para conferência: todos os valores num JSON fora do site publicado.

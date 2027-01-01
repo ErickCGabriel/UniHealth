@@ -13,6 +13,7 @@
 <meta property="og:description" content="Digite a carga e as repetições e veja a carga máxima estimada (1RM) pela fórmula de Epley. Grátis, sem cadastro.">
 <meta property="og:image" content="https://unihealthapp.com.br/assets/icon.png">
 <meta property="og:url" content="https://unihealthapp.com.br/treino/calculadora-1rm/">
+<meta name="apple-itunes-app" content="app-id=6821770645">
 <link rel="canonical" href="https://unihealthapp.com.br/treino/calculadora-1rm/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Início","item":"https://unihealthapp.com.br/"},{"@type":"ListItem","position":2,"name":"Treino","item":"https://unihealthapp.com.br/treino/"},{"@type":"ListItem","position":3,"name":"Calculadora de 1RM","item":"https://unihealthapp.com.br/treino/calculadora-1rm/"}]}</script>
 <style>
@@ -24,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=JetBrains+Mono:wght@500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/style.css?v=6d05cf20">
+<link rel="stylesheet" href="/assets/style.css?v=a99fb131">
 </head>
 <body>
 <header class="nav">
@@ -33,8 +34,9 @@
     <nav class="nav-links" aria-label="Principal">
       <a href="/#recursos" class="hide-sm">Recursos</a>
       <a href="/#planos" class="hide-sm">Planos</a>
-      <a href="/suporte.html">Suporte</a>
-      <a href="/privacidade.html" class="hide-sm">Privacidade</a>
+      <a href="/calorias/">Calorias</a>
+      <a href="/treino/">Treino</a>
+      <a href="/baixar/" class="nav-baixar">Baixar</a>
     </nav>
   </div>
 </header>
@@ -67,14 +69,14 @@
     <div class="box accent cta-calorias">
       <p><strong>Anote séries e cargas no UniHealth.</strong> Grátis para baixar, com anúncios e planos pagos opcionais.</p>
       <div class="cta">
-        <a class="btn" href="https://apps.apple.com/app/apple-store/id6821770645?pt=129599074&ct=site-treino-calculadora-1rm&mt=8&utm_source=site&utm_campaign=treino-calculadora-1rm">Baixar para iPhone</a>
-        <a class="btn" href="https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth&utm_source=site&utm_campaign=treino-calculadora-1rm">Baixar para Android</a>
+        <a class="btn so-ios" href="https://apps.apple.com/app/apple-store/id6821770645?pt=129599074&ct=site-treino-calculadora-1rm&mt=8" data-loja="ios">Baixar para iPhone</a>
+        <a class="btn so-android" href="https://play.google.com/store/apps/details?id=com.erickgabriel.unihealth&referrer=utm_source%3Dsite%26utm_medium%3Dsite%26utm_campaign%3Dtreino-calculadora-1rm" data-loja="android">Baixar para Android</a>
       </div>
     </div>
     <h2>Como a conta é feita</h2>
     <p>A calculadora usa a fórmula de Epley: carga × (1 + repetições ÷ 30). Com 60 kg e 8 repetições, dá 60 × (1 + 8 ÷ 30) = 76 kg.</p>
     <p>Quanto mais repetições, menos precisa fica a estimativa. Por isso a página aceita até 12. O resultado também muda com o exercício, o descanso e a execução.</p>
-    <p class="fonte">Conteúdo geral, não é prescrição individual. O que você digita fica só nesta página: nada é enviado. Atualizado em 31 de dezembro de 2026.</p>
+    <p class="fonte">Conteúdo geral, não é prescrição individual. O que você digita fica só nesta página: nada é enviado. Atualizado em 1º de janeiro de 2027.</p>
     <h2>Veja também</h2>
     <ul class="relacionados">
       <li><a href="/treino/supino-reto/">Como fazer supino reto</a></li>
@@ -87,8 +89,13 @@
 </main>
 <footer>
   <div class="wrap">
-    <span>© 2026 Erick Cruz Gabriel · UniHealth 1.5</span>
+    <span>© 2026–2027 Erick Cruz Gabriel · UniHealth 1.5</span>
     <nav aria-label="Rodapé">
+      <a href="/baixar/">Baixar o app</a>
+      <a href="/calorias/">Calorias dos alimentos</a>
+      <a href="/calorias/refeicoes/">Calorias de refeições</a>
+      <a href="/treino/">Exercícios</a>
+      <a href="/treino/calculadora-1rm/">Calculadora de 1RM</a>
       <a href="/suporte.html">Suporte</a>
       <a href="/excluir-conta.html">Excluir conta</a>
       <a href="/privacidade.html">Política de Privacidade</a>
@@ -121,5 +128,6 @@
   kg.addEventListener('input', calc);
   reps.addEventListener('input', calc);
 })();</script>
+<script src="/assets/medir.js?v=c35e2cdd"></script>
 </body>
 </html>

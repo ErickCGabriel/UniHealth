@@ -1,5 +1,5 @@
 // /treino/calculadora-1rm/ e /treino/ficha-em-branco/ (pedido do marketing, 31/12/2026; textos do Jurídico).
-export const ATUALIZADO = '31 de dezembro de 2026';
+export const ATUALIZADO = '1º de janeiro de 2027';
 
 export function buildFerramentas({ page, esc, cabeca, migalhas, chamada, aviso }) {
   const calc = '/treino/calculadora-1rm/';

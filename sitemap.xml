@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://unihealthapp.com.br/</loc></url>
+  <url><loc>https://unihealthapp.com.br/baixar/</loc></url>
   <url><loc>https://unihealthapp.com.br/suporte.html</loc></url>
   <url><loc>https://unihealthapp.com.br/excluir-conta.html</loc></url>
   <url><loc>https://unihealthapp.com.br/privacidade.html</loc></url>
@@ -101,6 +102,8 @@
   <url><loc>https://unihealthapp.com.br/calorias/castanha-do-para/</loc></url>
   <url><loc>https://unihealthapp.com.br/calorias/amendoa/</loc></url>
   <url><loc>https://unihealthapp.com.br/calorias/</loc></url>
+  <url><loc>https://unihealthapp.com.br/calorias/calculadora/</loc></url>
+  <url><loc>https://unihealthapp.com.br/calorias/proteina/</loc></url>
   <url><loc>https://unihealthapp.com.br/calorias/refeicoes/pao-com-ovo/</loc></url>
   <url><loc>https://unihealthapp.com.br/calorias/refeicoes/pao-com-manteiga/</loc></url>
   <url><loc>https://unihealthapp.com.br/calorias/refeicoes/pao-de-queijo-com-cafe/</loc></url>
@@ -144,6 +147,10 @@
   <url><loc>https://unihealthapp.com.br/treino/elevacao-pelvica/</loc></url>
   <url><loc>https://unihealthapp.com.br/treino/prancha/</loc></url>
   <url><loc>https://unihealthapp.com.br/treino/</loc></url>
+  <url><loc>https://unihealthapp.com.br/treino/treino-full-body/</loc></url>
+  <url><loc>https://unihealthapp.com.br/treino/treino-superior-inferior/</loc></url>
+  <url><loc>https://unihealthapp.com.br/treino/treino-push-pull-legs/</loc></url>
+  <url><loc>https://unihealthapp.com.br/treino/treino-em-casa/</loc></url>
   <url><loc>https://unihealthapp.com.br/treino/calculadora-1rm/</loc></url>
   <url><loc>https://unihealthapp.com.br/treino/ficha-em-branco/</loc></url>
   <url><loc>https://unihealthapp.com.br/treino/ficha-para-iniciante/</loc></url>
