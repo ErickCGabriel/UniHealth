@@ -94,7 +94,7 @@ ${script ? `<script>${script}</script>\n` : ''}${medir ? `<script src="/assets/m
 // ---------- Início ----------
 // Visual editorial (29/10), só preto, branco e cinza: manchete larga por cima do celular, bloco cinza, texto na vertical e a versão girada.
 const shot = (name, alt, lazy = true) =>
-  `<div class="phone"><img src="/assets/app/${name}.png" alt="${alt}" width="390" height="844"${lazy ? ' loading="lazy"' : ''}></div>`;
+  `<div class="phone"><img src="/assets/app/${name}-16.webp" alt="${alt}" width="390" height="844"${lazy ? ' loading="lazy"' : ' fetchpriority="high"'}></div>`;
 const tela = (name, title, text, alt) => `<figure class="tela">${shot(name, alt)}<h3>${title}</h3><p>${text}</p></figure>`;
 const recurso = (title, text) => `<li><h3>${title}</h3><p>${text}</p></li>`;
 // Botões por celular (o script marca <html> com plat-ios ou plat-android; sem script, aparecem os dois).
@@ -150,7 +150,7 @@ page({
     </div>
     <div class="hero-art">
       <div class="bloco" aria-hidden="true"></div>
-      ${shot('hoje', 'Tela Hoje do UniHealth: treinos da semana, botões Treinar e Refeição', false)}
+      ${shot('hoje', 'Tela Hoje do UniHealth: anel do dia com sono, treino, prato e água, e o treino feito', false)}
       <a class="seta" href="#dia" aria-label="Ver o app por dentro"><span aria-hidden="true">↓</span></a>
       <p class="vertical" aria-hidden="true">A gente monta<br>o caminho.</p>
     </div>
@@ -164,10 +164,10 @@ page({
     <h2 class="titulo">O dia inteiro<br>num lugar só</h2>
     <p class="intro">Abra o app e veja o que falta: o treino da semana, as calorias que restam, a água e como você dormiu.</p>
     <div class="telas">
-      ${tela('treinos', 'Treinos', 'Rotinas suas, treino livre e programas prontos.', 'Tela Treinos: iniciar treino vazio, nova rotina e rotinas salvas')}
-      ${tela('prato', 'Prato', 'Anel das calorias e macros. Fotografe o prato.', 'Tela Prato: calorias restantes num anel, proteína, carbo e gordura')}
-      ${tela('sono', 'Sono', 'A noite em destaque e a média da semana.', 'Tela Sono: 8 horas na última noite e barras dos últimos 7 dias')}
-      ${tela('atividade', 'Passos e cardio', 'Passos do relógio e cardio entram no gasto do dia.', 'Tela Passos e cardio: 6.900 passos de 8.000')}
+      ${tela('treinos', 'Treinos', 'Rotinas suas, treino livre e programas prontos.', 'Tela Treinos: músculos em recuperação e o próximo treino')}
+      ${tela('prato', 'Prato', 'Fotografe, escreva ou busque. As calorias são estimadas.', 'Tela Prato: foto do café da manhã, calorias estimadas e proteína do dia')}
+      ${tela('sono', 'Sono', 'A noite em destaque e a média da semana.', 'Tela Sono: relógio da noite com 8 horas e 5 minutos')}
+      ${tela('atividade', 'Passos e cardio', 'Passos do relógio e cardio entram no gasto do dia.', 'Tela Passos e cardio: 8.120 passos, com meta de 8.000')}
     </div>
   </div>
 </section>
@@ -302,10 +302,6 @@ page({
 // ---------- Baixar (link da bio) ----------
 // /baixar/ é a página de quem chega das redes. /instagram/ e /tiktok/ são a mesma página com a origem já marcada,
 // para o link da bio ser curto. Pensada para o navegador de dentro dos apps: botão no alto, pouco texto.
-const celular = (ios, android, alt, lazy = true) => {
-  const img = (src, cls) => `<div class="phone ${cls}"><img src="/assets/app/${src}" alt="${alt}" width="390" height="844"${lazy ? ' loading="lazy"' : ''}></div>`;
-  return img(ios, 'so-ios') + img(android, 'so-android');
-};
 const botoes = `<div class="cta">
         <a class="btn so-ios" href="${APP_STORE}" data-loja="ios">Baixar na App Store</a>
         <a class="btn so-android" href="${PLAY_STORE}" data-loja="android">Baixar no Google Play</a>
@@ -348,9 +344,9 @@ for (const [file, origem] of [['baixar/index.html', true], ['instagram/index.htm
       </div>
     </div>
     <div class="baixar-telas">
-      <figure>${celular('treinos-16.webp', 'treinos.png', 'Tela Treinos do UniHealth', false)}<figcaption><b>Saiba o que treinar</b>O app sugere um programa conforme as suas respostas.</figcaption></figure>
-      <figure>${celular('prato-16.webp', 'prato.png', 'Tela Prato do UniHealth')}<figcaption><b>Anote o que comeu</b>Busque o alimento ou fotografe o prato. As calorias são estimadas.</figcaption></figure>
-      <figure>${celular('hoje-16.webp', 'hoje.png', 'Tela Hoje do UniHealth')}<figcaption><b>Veja seu dia</b>Treino, prato, água e sono na mesma tela.</figcaption></figure>
+      <figure>${shot('treinos', 'Tela Treinos do UniHealth', false)}<figcaption><b>Saiba o que treinar</b>O app sugere um programa conforme as suas respostas.</figcaption></figure>
+      <figure>${shot('prato', 'Tela Prato do UniHealth')}<figcaption><b>Anote o que comeu</b>Busque o alimento ou fotografe o prato. As calorias são estimadas.</figcaption></figure>
+      <figure>${shot('hoje', 'Tela Hoje do UniHealth')}<figcaption><b>Veja seu dia</b>Treino, prato, água e sono na mesma tela.</figcaption></figure>
     </div>
     <div class="baixar-fim">
       ${botoes}
